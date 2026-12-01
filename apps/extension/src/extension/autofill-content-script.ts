@@ -1,4 +1,8 @@
-import { NotificationPayloadSchema, setLanguage } from "@gistwarden/domain";
+import {
+  type AutofillMatchingAccount,
+  NotificationPayloadSchema,
+  setLanguage,
+} from "@gistwarden/domain";
 import {
   checkAutofillSuggestionRoute,
   checkPendingNotificationRoute,
@@ -18,8 +22,10 @@ import {
 import { getLocalItem, isRecord } from "@/core/storage.ts";
 import { generateTotpSafe } from "@/core/totp-utils.ts";
 import {
+  findPasswordAutofillStep,
   isCandidateLoginInput,
   isUntrustedIframe,
+  isUsernameOnlyAutofillStep,
   performAutofill,
   type SubmittedCredentials,
   setupAutofillFocusMonitoring,
@@ -53,8 +59,111 @@ if (!isUntrustedIframe()) {
 let closeInlineMenu: (() => void) | undefined;
 let focusRequest = 0;
 let isProgrammaticAutofilling = false;
+let resuming = false;
 const currentDomain =
   window.location.hostname || getBaseDomain(window.location.href);
+
+function copyAutofillTotp(account: AutofillMatchingAccount, enabled: unknown) {
+  if (!account.totp || enabled === false) return;
+  const result = generateTotpSafe(account.totp);
+  if (result.isOk()) void writeClipboardText(result.value);
+}
+
+async function resumeAutofill(input: HTMLInputElement): Promise<boolean> {
+  if (
+    resuming ||
+    window !== window.top ||
+    !document.hasFocus() ||
+    findPasswordAutofillStep() !== input
+  )
+    return false;
+  resuming = true;
+  try {
+    const result = await sendBackgroundMessage(checkAutofillSuggestionRoute, {
+      continuation: { action: "resume" },
+    });
+    if (
+      result.isErr() ||
+      !result.value.success ||
+      !document.hasFocus() ||
+      findPasswordAutofillStep() !== input
+    )
+      return false;
+    const account = result.value.payload.accounts?.[0];
+    if (!account?.password) return false;
+    closeInlineMenu?.();
+    closeInlineMenu = undefined;
+    ++focusRequest;
+    const storage = await getLocalItem(STORAGE_KEY);
+    const raw = storage.isOk() ? storage.value : null;
+    if (
+      !document.hasFocus() ||
+      findPasswordAutofillStep() !== input ||
+      (isRecord(raw) &&
+        (raw.autoSubmitOnAutofill === false ||
+          raw.showAutofillSuggestionsOnFocus === false))
+    )
+      return false;
+    isProgrammaticAutofilling = true;
+    try {
+      const filled = performAutofill(
+        account.username,
+        account.password,
+        true,
+        account.fields,
+        account.totp,
+        input,
+      );
+      if (filled)
+        copyAutofillTotp(account, isRecord(raw) ? raw.autoCopyTotp : undefined);
+      return filled;
+    } finally {
+      setTimeout(() => {
+        isProgrammaticAutofilling = false;
+      }, 500);
+    }
+  } finally {
+    resuming = false;
+  }
+}
+
+function watchForPasswordStep() {
+  let frame = 0;
+  let attempted: HTMLInputElement | undefined;
+  const observer = new MutationObserver(check);
+  function check() {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const candidate = document.hasFocus()
+        ? findPasswordAutofillStep()
+        : undefined;
+      if (!candidate || candidate === attempted) return;
+      attempted = candidate;
+      void resumeAutofill(candidate).then((filled) => {
+        if (filled) observer.disconnect();
+      });
+    });
+  }
+  observer.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: [
+      "type",
+      "hidden",
+      "style",
+      "class",
+      "disabled",
+      "readonly",
+    ],
+  });
+  setTimeout(() => {
+    observer.disconnect();
+    if (frame) cancelAnimationFrame(frame);
+  }, 30_000);
+  check();
+}
 
 async function suggestAutofill(input: HTMLInputElement) {
   closeInlineMenu?.();
@@ -76,6 +185,8 @@ async function suggestAutofill(input: HTMLInputElement) {
   const raw = storageRes.isOk() ? storageRes.value : null;
   const settings = isRecord(raw) ? raw : {};
   if (!isCurrent() || settings.showAutofillSuggestionsOnFocus === false) return;
+  if (input.type === "password" && (await resumeAutofill(input))) return;
+  if (!isCurrent()) return;
 
   const msgRes = await sendBackgroundMessage(checkAutofillSuggestionRoute, {
     domain: currentDomain,
@@ -92,10 +203,19 @@ async function suggestAutofill(input: HTMLInputElement) {
     isProgrammaticAutofilling = true;
     input.focus({ preventScroll: true });
     isProgrammaticAutofilling = false;
-    // Recheck vault access and resolve the selected item at activation time.
-    const result = await sendBackgroundMessage(checkAutofillSuggestionRoute, {
+    const autoSubmit = settings.autoSubmitOnAutofill !== false;
+    const firstStep =
+      autoSubmit && window === window.top && isUsernameOnlyAutofillStep(input);
+    let result = await sendBackgroundMessage(checkAutofillSuggestionRoute, {
       domain: currentDomain,
+      continuation: firstStep ? { action: "remember", itemId } : undefined,
     });
+    const remembered = firstStep && result.isOk() && result.value.success;
+    if (firstStep && !remembered && isCurrent()) {
+      result = await sendBackgroundMessage(checkAutofillSuggestionRoute, {
+        domain: currentDomain,
+      });
+    }
     if (!isCurrent() || result.isErr() || !result.value.success) return;
     const selected = result.value.payload.accounts?.find(
       (account) => account.itemId === itemId,
@@ -103,20 +223,17 @@ async function suggestAutofill(input: HTMLInputElement) {
     if (!selected || input.matches(":disabled, [readonly]")) return;
     try {
       isProgrammaticAutofilling = true;
+      if (remembered) watchForPasswordStep();
       const filled = performAutofill(
         selected.username,
         selected.password,
-        settings.autoSubmitOnAutofill !== false,
+        autoSubmit,
         selected.fields,
         selected.totp,
         input,
       );
-      if (filled && selected.totp && settings.autoCopyTotp !== false) {
-        const totpRes = generateTotpSafe(selected.totp);
-        if (totpRes.isOk()) {
-          writeClipboardText(totpRes.value);
-        }
-      }
+      if (filled && !remembered)
+        copyAutofillTotp(selected, settings.autoCopyTotp);
     } finally {
       setTimeout(() => {
         isProgrammaticAutofilling = false;
@@ -126,6 +243,15 @@ async function suggestAutofill(input: HTMLInputElement) {
 }
 
 setupAutofillFocusMonitoring(suggestAutofill);
+if (window === window.top) {
+  const resumeVisiblePassword = () => {
+    const candidate = findPasswordAutofillStep();
+    if (candidate) void resumeAutofill(candidate);
+  };
+  window.addEventListener("focus", resumeVisiblePassword);
+  window.addEventListener("load", resumeVisiblePassword, { once: true });
+  resumeVisiblePassword();
+}
 const focused = document.activeElement;
 if (focused instanceof HTMLInputElement && isCandidateLoginInput(focused)) {
   void suggestAutofill(focused);

@@ -1,7 +1,10 @@
 import { FieldType } from "@gistwarden/domain";
 import { Window } from "happy-dom";
 import {
+  autoSubmitLogin,
+  findPasswordAutofillStep,
   isUntrustedIframe,
+  isUsernameOnlyAutofillStep,
   performAutofill,
 } from "../apps/extension/src/extension/autofill-core.ts";
 import { assertEquals, test } from "./assert.ts";
@@ -85,6 +88,40 @@ test("Autofill - focused input targets its own login form", () => {
     Array.from(inputs, (input) => input.value),
     ["", "", "chosen", "chosen-password"],
   );
+});
+
+test("Autofill - username-only step advances through a nearby formless button", () => {
+  const doc = setupDOM(`
+    <form><button type="submit" id="unrelated">Sign in</button></form>
+    <section><input name="username"><button type="button" id="next">Next</button></section>
+  `);
+  Object.assign(globalThis, { ShadowRoot: doc.defaultView?.ShadowRoot });
+  const username = doc.querySelector(
+    "section input",
+  ) as unknown as HTMLInputElement;
+  const clicked: string[] = [];
+  doc
+    .querySelector("#unrelated")
+    ?.addEventListener("click", () => clicked.push("unrelated"));
+  doc
+    .querySelector("#next")
+    ?.addEventListener("click", () => clicked.push("next"));
+  assertEquals(isUsernameOnlyAutofillStep(username), true);
+  autoSubmitLogin(null, username, true);
+  assertEquals(clicked, ["next"]);
+});
+
+test("Autofill - continued login only targets a single password-only field", () => {
+  const doc = setupDOM(
+    '<form><input type="password" autocomplete="current-password"></form>',
+  );
+  const password = doc.querySelector("input");
+  assertEquals(findPasswordAutofillStep() === (password as unknown), true);
+  password?.setAttribute("autocomplete", "new-password");
+  assertEquals(findPasswordAutofillStep(), undefined);
+  password?.setAttribute("autocomplete", "current-password");
+  doc.querySelector("form")?.prepend(doc.createElement("input"));
+  assertEquals(findPasswordAutofillStep(), undefined);
 });
 
 test("Autofill - form without form tags (just inputs)", () => {

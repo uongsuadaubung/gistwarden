@@ -24,6 +24,100 @@ import type {
   MessageContext,
   MessageRouter,
 } from "@/extension/message-router.ts";
+import { getExtensionSettings } from "@/core/storage.ts";
+
+const continuationLifetime = 30_000;
+const resumingTabs = new Set<number>();
+
+function continuationKey(tabId: number): string {
+  return `autofill-continuation:${tabId}`;
+}
+
+async function handleAutofillContinuation(
+  action: NonNullable<CheckAutofillSuggestionMsg["continuation"]>,
+  sender: chrome.runtime.MessageSender | undefined,
+): Promise<CheckAutofillSuggestionResponse> {
+  const unavailable = { success: false, reason: "no_matches" } as const;
+  const tabId = sender?.tab?.id;
+  const url = sender?.url;
+  if (
+    tabId === undefined ||
+    sender?.frameId !== 0 ||
+    !url ||
+    !chrome.storage.session
+  ) {
+    return unavailable;
+  }
+  const source = new URL(url);
+  if (source.protocol !== "https:" && source.protocol !== "http:")
+    return unavailable;
+  const origin = source.origin;
+  const key = continuationKey(tabId);
+  if (action.action === "remember") {
+    const settings = await getExtensionSettings();
+    if (
+      settings.isErr() ||
+      !settings.value.autoSubmitOnAutofill ||
+      !settings.value.showAutofillSuggestionsOnFocus
+    )
+      return unavailable;
+    const result = await checkAutofillSuggestionUseCase(url);
+    const matches =
+      result.success &&
+      result.payload.accounts?.some(
+        (item) =>
+          item.itemId === action.itemId && item.username && item.password,
+      );
+    if (!matches) return unavailable;
+    await chrome.storage.session.set({
+      [key]: {
+        itemId: action.itemId,
+        origin,
+        expires: Date.now() + continuationLifetime,
+      },
+    });
+    return result;
+  }
+  if (resumingTabs.has(tabId)) return unavailable;
+  resumingTabs.add(tabId);
+  try {
+    const pending = (await chrome.storage.session.get(key))[key];
+    if (!isRecord(pending)) return unavailable;
+    if (
+      typeof pending.expires !== "number" ||
+      pending.expires <= Date.now() ||
+      pending.origin !== origin
+    ) {
+      await chrome.storage.session.remove(key);
+      return unavailable;
+    }
+    await chrome.storage.session.remove(key);
+    const settings = await getExtensionSettings();
+    if (
+      settings.isErr() ||
+      !settings.value.showAutofillSuggestionsOnFocus ||
+      !settings.value.autoSubmitOnAutofill
+    )
+      return unavailable;
+    const result = await checkAutofillSuggestionUseCase(url);
+    if (!result.success) return result;
+    const account = result.payload.accounts?.find(
+      (item) => item.itemId === pending.itemId,
+    );
+    if (!account?.password) return unavailable;
+    return {
+      success: true,
+      payload: {
+        actionType: "autofill",
+        domain: url,
+        username: account.username,
+        accounts: [account],
+      },
+    };
+  } finally {
+    resumingTabs.delete(tabId);
+  }
+}
 
 export async function handleSaveCredentialAction(
   rawPayload: unknown,
@@ -35,6 +129,12 @@ export async function handleCheckAutofillSuggestion(
   payload: CheckAutofillSuggestionMsg,
   context?: MessageContext,
 ): Promise<CheckAutofillSuggestionResponse> {
+  if (payload.continuation) {
+    return await handleAutofillContinuation(
+      payload.continuation,
+      context?.sender,
+    );
+  }
   if (!payload.domain) {
     return { success: false, reason: "invalid_domain" };
   }
@@ -132,6 +232,9 @@ export async function handleSaveCredentialActionRoute(
 }
 
 export function registerAutofillRoutes(router: MessageRouter): void {
+  chrome.tabs?.onRemoved?.addListener((tabId) => {
+    void chrome.storage.session?.remove(continuationKey(tabId));
+  });
   router
     .register(checkAutofillSuggestionRoute, handleCheckAutofillSuggestion)
     .register(checkPendingNotificationRoute, handleCheckPendingNotification)

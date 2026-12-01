@@ -290,6 +290,7 @@ function submitElementFoundAndClicked(container: ParentNode): boolean {
 export function autoSubmitLogin(
   targetForm?: HTMLFormElement | null,
   targetInput?: HTMLInputElement | null,
+  scoped = false,
 ): void {
   // Strategy 1: Search within form if form exists
   if (targetForm) {
@@ -307,6 +308,7 @@ export function autoSubmitLogin(
   // Strategy 2: Formless fields - traverse DOM tree upwards from targetInput
   let currentElement: HTMLElement | null = targetInput ?? null;
   while (currentElement && currentElement.tagName !== "HTML") {
+    if (scoped && currentElement === document.body) return;
     if (submitElementFoundAndClicked(currentElement)) {
       return;
     }
@@ -322,7 +324,7 @@ export function autoSubmitLogin(
   }
 
   // Fallback: Document search
-  submitElementFoundAndClicked(document);
+  if (!scoped) submitElementFoundAndClicked(document);
 }
 
 // ----------------------------------------------------
@@ -409,6 +411,42 @@ function findUsernameInputForPassword(
   return domExtractor.extract(passwordField, form);
 }
 
+function isVisibleEditableInput(input: HTMLInputElement): boolean {
+  return (
+    !input.matches(":disabled, [readonly]") &&
+    (typeof input.checkVisibility !== "function" ||
+      input.checkVisibility({ visibilityProperty: true }))
+  );
+}
+
+export function isUsernameOnlyAutofillStep(input: HTMLInputElement): boolean {
+  if (input.type === "password") return false;
+  return !Array.from(
+    document.querySelectorAll<HTMLInputElement>('input[type="password"]'),
+  ).some(
+    (password) =>
+      password.form === input.form && isVisibleEditableInput(password),
+  );
+}
+
+export function findPasswordAutofillStep(): HTMLInputElement | undefined {
+  const passwords = Array.from(
+    document.querySelectorAll<HTMLInputElement>('input[type="password"]'),
+  ).filter(isVisibleEditableInput);
+  if (passwords.length !== 1) return;
+  const password = passwords[0];
+  if (
+    !password ||
+    password.value ||
+    password.autocomplete.split(/\s+/).includes("new-password")
+  )
+    return;
+  const username = findUsernameInputForPassword(password, password.form);
+  if (username?.form === password.form && isVisibleEditableInput(username))
+    return;
+  return password;
+}
+
 export function performAutofill(
   username?: string,
   password?: string,
@@ -431,7 +469,7 @@ export function performAutofill(
           .filter(
             (field) =>
               field.form === targetForm &&
-              !field.matches(":disabled, [readonly]") &&
+              isVisibleEditableInput(field) &&
               findUsernameInputForPassword(field, targetForm) === focusedInput,
           )
           .slice(0, 1);
@@ -493,7 +531,7 @@ export function performAutofill(
         !filledElements.has(usernameField) &&
         (!focusedInput ||
           (usernameField.form === form &&
-            !usernameField.matches(":disabled, [readonly]")))
+            isVisibleEditableInput(usernameField)))
       ) {
         setInputValue(usernameField, username);
         filledAny = true;
@@ -536,7 +574,8 @@ export function performAutofill(
 
   if (autoSubmit && filledAny) {
     setTimeout(() => {
-      autoSubmitLogin(targetForm, targetInput);
+      if (focusedInput && !focusedInput.isConnected) return;
+      autoSubmitLogin(targetForm, targetInput, Boolean(focusedInput));
     }, 100);
   }
 

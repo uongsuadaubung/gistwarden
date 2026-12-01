@@ -330,6 +330,12 @@ export const CheckAutofillSuggestionMsgSchema = z
   .object({
     type: z.literal(MSG_CHECK_AUTOFILL_SUGGESTION),
     domain: z.string().optional(),
+    continuation: z
+      .discriminatedUnion("action", [
+        z.object({ action: z.literal("remember"), itemId: z.string() }),
+        z.object({ action: z.literal("resume") }),
+      ])
+      .optional(),
   })
   .readonly();
 export type CheckAutofillSuggestionMsg = z.infer<
