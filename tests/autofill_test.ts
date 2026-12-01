@@ -90,6 +90,112 @@ test("Autofill - focused input targets its own login form", () => {
   );
 });
 
+test("Autofill - prefers the real password field between decoy fields", () => {
+  const doc = setupDOM(`
+    <div id="wrapper-form">
+      <input type="text" id="username" name="username" autocomplete="off" required>
+      <input type="password" id="pwd1" name="rd-1796112853of-22887_" class="passoff" autocomplete="off">
+      <input type="password" id="password" name="password" placeholder="Password" tabindex="2" autocomplete="off" required>
+      <input type="password" id="pwd2" name="rd-1796112853of-89459_" class="passoff" autocomplete="off">
+      <button type="submit">Log in</button>
+    </div>
+  `);
+  const username = doc.querySelector("input");
+  if (!username) throw new Error("Missing username field");
+
+  assertEquals(
+    performAutofill(
+      "chosen",
+      "chosen-password",
+      false,
+      undefined,
+      undefined,
+      username as unknown as HTMLInputElement,
+    ),
+    true,
+  );
+  assertEquals(
+    Array.from(doc.querySelectorAll("input"), (input) => input.value),
+    ["chosen", "", "chosen-password", ""],
+  );
+});
+
+test("Autofill - skips off-page, clipped, covered, and new password fields without relying on names", () => {
+  const doc = setupDOM(`
+    <form>
+      <input name="username">
+      <input type="password" id="decoy-off-page">
+      <input type="password" id="decoy-clipped" style="clip-path: inset(50%)">
+      <input type="password" id="decoy-covered">
+      <input type="password" id="new-password" autocomplete="section-login new-password">
+      <input type="password" id="field-72" name="field-72" autocomplete="off">
+      <div id="cover"></div>
+    </form>
+  `);
+  const inputs = Array.from(doc.querySelectorAll("input"));
+  const [username, offPage, clipped, covered, newPassword, actualPassword] =
+    inputs;
+  if (
+    !username ||
+    !offPage ||
+    !clipped ||
+    !covered ||
+    !newPassword ||
+    !actualPassword
+  ) {
+    throw new Error("Missing test fields");
+  }
+  Object.defineProperties(doc.documentElement, {
+    clientWidth: { value: 800 },
+    clientHeight: { value: 600 },
+    scrollWidth: { value: 800 },
+    scrollHeight: { value: 600 },
+  });
+  for (const [field, x] of [
+    [offPage, -500],
+    [clipped, 10],
+    [covered, 130],
+    [newPassword, 250],
+    [actualPassword, 370],
+  ] as const) {
+    Object.defineProperty(field, "getBoundingClientRect", {
+      value: () => ({
+        left: x,
+        right: x + 100,
+        top: 10,
+        bottom: 34,
+        width: 100,
+        height: 24,
+      }),
+    });
+  }
+  Object.defineProperty(doc, "elementFromPoint", {
+    value: (x: number) =>
+      new Map([
+        [60, clipped],
+        [180, doc.getElementById("cover")],
+        [300, newPassword],
+        [420, actualPassword],
+      ]).get(x) ?? null,
+  });
+
+  assertEquals(
+    performAutofill(
+      "chosen",
+      "chosen-password",
+      false,
+      undefined,
+      undefined,
+      username as unknown as HTMLInputElement,
+    ),
+    true,
+  );
+  assertEquals(
+    inputs.map((input) => input.value),
+    ["chosen", "", "", "", "", "chosen-password"],
+  );
+});
+
 test("Autofill - username-only step advances through a nearby formless button", () => {
   const doc = setupDOM(`
     <form><button type="submit" id="unrelated">Sign in</button></form>

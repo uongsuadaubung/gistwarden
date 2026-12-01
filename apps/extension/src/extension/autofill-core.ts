@@ -415,8 +415,73 @@ function isVisibleEditableInput(input: HTMLInputElement): boolean {
   return (
     !input.matches(":disabled, [readonly]") &&
     (typeof input.checkVisibility !== "function" ||
-      input.checkVisibility({ visibilityProperty: true }))
+      input.checkVisibility({
+        opacityProperty: true,
+        visibilityProperty: true,
+      }))
   );
+}
+
+function isViewablePasswordInput(input: HTMLInputElement): boolean {
+  if (
+    !isVisibleEditableInput(input) ||
+    input.closest('[inert], [aria-hidden="true"]')
+  ) {
+    return false;
+  }
+  const doc = input.ownerDocument;
+  const view = doc.defaultView;
+  const clipPath = view?.getComputedStyle(input).clipPath;
+  if (
+    clipPath &&
+    /^(?:inset\((?:50|100)%\)|circle\(0(?:px)?(?: at [^)]+)?\))$/.test(clipPath)
+  ) {
+    return false;
+  }
+
+  const { clientWidth, clientHeight, scrollWidth, scrollHeight } =
+    doc.documentElement;
+  if (!view || !clientWidth || !clientHeight) return true;
+
+  const { left, top, right, bottom, width, height } =
+    input.getBoundingClientRect();
+  if (
+    width < 10 ||
+    height < 10 ||
+    left + view.scrollX < -1 ||
+    top + view.scrollY < -1 ||
+    right + view.scrollX > Math.max(clientWidth, scrollWidth) + 1 ||
+    bottom + view.scrollY > Math.max(clientHeight, scrollHeight) + 1
+  )
+    return false;
+
+  // A field farther down a scrollable page can still be a valid login field.
+  const x = left + width / 2;
+  const y = top + height / 2;
+  if (x < 0 || x >= clientWidth || y < 0 || y >= clientHeight) return true;
+  const hit = doc.elementFromPoint(x, y);
+  if (hit === input) return true;
+  const label = hit?.closest("label");
+  return label?.control === input;
+}
+
+function isNewPasswordInput(input: HTMLInputElement): boolean {
+  return input.autocomplete.toLowerCase().split(/\s+/).includes("new-password");
+}
+
+function passwordFieldPriority(input: HTMLInputElement): number {
+  if (
+    input.autocomplete.toLowerCase().split(/\s+/).includes("current-password")
+  ) {
+    return 3;
+  }
+  if (
+    input.name.toLowerCase() === "password" ||
+    input.id.toLowerCase() === "password"
+  ) {
+    return 2;
+  }
+  return input.required ? 1 : 0;
 }
 
 export function isUsernameOnlyAutofillStep(input: HTMLInputElement): boolean {
@@ -425,22 +490,17 @@ export function isUsernameOnlyAutofillStep(input: HTMLInputElement): boolean {
     document.querySelectorAll<HTMLInputElement>('input[type="password"]'),
   ).some(
     (password) =>
-      password.form === input.form && isVisibleEditableInput(password),
+      password.form === input.form && isViewablePasswordInput(password),
   );
 }
 
 export function findPasswordAutofillStep(): HTMLInputElement | undefined {
   const passwords = Array.from(
     document.querySelectorAll<HTMLInputElement>('input[type="password"]'),
-  ).filter(isVisibleEditableInput);
+  ).filter(isViewablePasswordInput);
   if (passwords.length !== 1) return;
   const password = passwords[0];
-  if (
-    !password ||
-    password.value ||
-    password.autocomplete.split(/\s+/).includes("new-password")
-  )
-    return;
+  if (!password || password.value || isNewPasswordInput(password)) return;
   const username = findUsernameInputForPassword(password, password.form);
   if (username?.form === password.form && isVisibleEditableInput(username))
     return;
@@ -464,13 +524,21 @@ export function performAutofill(
   const passwordFields = !focusedInput
     ? pagePasswords
     : focusedInput.type === "password"
-      ? [focusedInput]
+      ? isViewablePasswordInput(focusedInput) &&
+        !isNewPasswordInput(focusedInput)
+        ? [focusedInput]
+        : []
       : Array.from(pagePasswords)
           .filter(
             (field) =>
               field.form === targetForm &&
-              isVisibleEditableInput(field) &&
+              !isNewPasswordInput(field) &&
+              isViewablePasswordInput(field) &&
               findUsernameInputForPassword(field, targetForm) === focusedInput,
+          )
+          .sort(
+            (first, second) =>
+              passwordFieldPriority(second) - passwordFieldPriority(first),
           )
           .slice(0, 1);
 
@@ -538,7 +606,11 @@ export function performAutofill(
       }
     }
   } else if (focusedInput) {
-    if (username && !filledElements.has(focusedInput)) {
+    if (
+      focusedInput.type !== "password" &&
+      username &&
+      !filledElements.has(focusedInput)
+    ) {
       setInputValue(focusedInput, username);
       filledAny = true;
     }
