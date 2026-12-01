@@ -11,6 +11,7 @@
     "storage",
     "activeTab",
     "alarms",
+    "idle",
     "identity"
   ],
   "optional_permissions": [

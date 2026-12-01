@@ -209,6 +209,9 @@ function getFirefoxManifestContent(): string {
   const appNameLower = appName.toLowerCase().replace(/[^a-z0-9]/g, "");
 
   manifestObj.name = appName;
+  manifestObj.permissions = manifestObj.permissions.filter(
+    (permission: string) => permission !== "idle",
+  );
   manifestObj.action.default_title = appName;
   manifestObj.background = {
     scripts: ["background.js"],

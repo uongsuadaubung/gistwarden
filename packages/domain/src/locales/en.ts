@@ -431,6 +431,7 @@ export default {
   timeout_action_lock: "Lock",
   timeout_action_logout: "Log out",
   timeout_on_restart: "On browser restart",
+  timeout_on_system_lock: "On system lock",
   timeout_1min: "1 minute",
   timeout_5min: "5 minutes",
   clipboard_clear_label: "Clear clipboard after",

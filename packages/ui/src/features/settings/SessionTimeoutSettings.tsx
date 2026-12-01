@@ -1,6 +1,7 @@
 import { type Component, createEffect, createSignal } from "solid-js";
 import Select from "@/components/ui/Select.tsx";
 import { t } from "@/core/i18n.ts";
+import { isFirefox } from "@/core/runtime.ts";
 import {
   type VaultTimeoutAction,
   VaultTimeoutActionSchema,
@@ -17,8 +18,11 @@ interface SessionTimeoutSettingsProps {
 export const SessionTimeoutSettings: Component<SessionTimeoutSettingsProps> = (
   props,
 ) => {
+  const supportsSystemLock = !isFirefox();
+  const availableTimeout = (timeout: VaultTimeoutValue) =>
+    timeout === "onSystemLock" && !supportsSystemLock ? "onRestart" : timeout;
   const [selectedTimeout, setSelectedTimeout] = createSignal<VaultTimeoutValue>(
-    props.timeout,
+    availableTimeout(props.timeout),
   );
   const [selectedAction, setSelectedAction] = createSignal<VaultTimeoutAction>(
     props.action,
@@ -26,6 +30,9 @@ export const SessionTimeoutSettings: Component<SessionTimeoutSettingsProps> = (
 
   const timeoutOptions = () => [
     { value: "onRestart", label: t("timeout_on_restart") },
+    ...(supportsSystemLock
+      ? [{ value: "onSystemLock", label: t("timeout_on_system_lock") }]
+      : []),
     { value: "1", label: t("timeout_1min") },
     { value: "5", label: t("timeout_5min") },
     { value: "15", label: t("timeout_15min") },
@@ -40,7 +47,7 @@ export const SessionTimeoutSettings: Component<SessionTimeoutSettingsProps> = (
   ];
 
   createEffect(() => {
-    setSelectedTimeout(props.timeout);
+    setSelectedTimeout(availableTimeout(props.timeout));
     setSelectedAction(props.action);
   });
 

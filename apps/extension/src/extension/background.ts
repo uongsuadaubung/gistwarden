@@ -8,7 +8,10 @@ import {
   resetAccountSettings,
 } from "@/core/storage.ts";
 import { ExtensionSettingsSchema } from "@/core/storage-schemas.ts";
-import { setupAlarmsListener } from "@/extension/background-alarms.ts";
+import {
+  setupAlarmsListener,
+  setupSystemLockListener,
+} from "@/extension/background-alarms.ts";
 import { syncLockStateBadge } from "@/extension/background-badge.ts";
 import { registerAuthRoutes } from "@/extension/handlers/auth-handlers.ts";
 import { registerAutofillRoutes } from "@/extension/handlers/autofill-handlers.ts";
@@ -27,6 +30,7 @@ new MessageRouter()
 
 // Listener Management
 setupAlarmsListener();
+setupSystemLockListener();
 
 // Khởi tạo phiên làm việc và xử lý đăng xuất khi khởi động lại trình duyệt
 async function initSession() {

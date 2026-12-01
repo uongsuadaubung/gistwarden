@@ -9,8 +9,12 @@ import {
 } from "bun:test";
 import {
   encryptData,
+  MSG_VAULT_LOCKED,
+  MSG_VAULT_LOGGED_OUT,
+  SESSION_KEY_DERIVED_KEY,
   SESSION_KEY_ENCRYPTED_VAULT,
   STORAGE_KEY_EXTENSION_SETTINGS,
+  STORAGE_KEY_LOCAL_ACCOUNT_SETTINGS,
   UriMatchMode,
   VaultItemBuilder,
 } from "@gistwarden/domain";
@@ -24,9 +28,14 @@ import {
 } from "@gistwarden/orchestrator";
 import {
   getExtensionSettings,
+  getSessionItem,
   setSessionItem,
   updateExtensionSettings,
 } from "@gistwarden/repository";
+import {
+  setupSystemLockListener,
+  updateTimeoutAlarm,
+} from "../apps/extension/src/extension/background-alarms.ts";
 import { registerAutofillRoutes } from "../apps/extension/src/extension/handlers/autofill-handlers.ts";
 import { registerFido2Routes } from "../apps/extension/src/extension/handlers/fido2-handlers.ts";
 import { MessageRouter } from "../apps/extension/src/extension/message-router.ts";
@@ -34,6 +43,9 @@ import { MessageRouter } from "../apps/extension/src/extension/message-router.ts
 function storageArea() {
   const data = new Map<string, unknown>();
   return {
+    clear: async () => {
+      data.clear();
+    },
     get: async (key: string) => ({ [key]: structuredClone(data.get(key)) }),
     set: async (items: Record<string, unknown>) => {
       for (const [key, value] of Object.entries(items))
@@ -75,19 +87,37 @@ describe("Extension autofill settings and continuation", () => {
   });
   let previousChrome: PropertyDescriptor | undefined;
   let local: ReturnType<typeof storageArea>;
+  let idleListener:
+    ((state: `${chrome.idle.IdleState}`) => Promise<void>) | undefined;
+  const sendMessage = mock(async (_message: unknown) => {});
+  const createAlarm = mock(async () => {});
+  const clearAlarm = mock(async () => true);
 
   beforeEach(async () => {
     previousChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
     local = storageArea();
     openPrompt.mockClear();
+    sendMessage.mockClear();
+    createAlarm.mockClear();
+    clearAlarm.mockClear();
+    idleListener = undefined;
     Object.defineProperty(globalThis, "chrome", {
       configurable: true,
       value: {
         runtime: {
           id: "test-extension",
+          sendMessage,
           getURL: (path: string) => `chrome-extension://test-extension/${path}`,
         },
         storage: { local, session: storageArea() },
+        alarms: { create: createAlarm, clear: clearAlarm },
+        idle: {
+          onStateChanged: {
+            addListener: (listener: typeof idleListener) => {
+              idleListener = listener;
+            },
+          },
+        },
         windows: { create: openPrompt },
       },
     });
@@ -123,6 +153,74 @@ describe("Extension autofill settings and continuation", () => {
     )._unsafeUnwrap();
     await vaultSecurityContext.setUnlockedKey(key);
   }
+
+  test("system-lock timeout ignores idle and active states, and clears the unlocked vault", async () => {
+    await unlockTestVault();
+    await local.set({
+      [STORAGE_KEY_LOCAL_ACCOUNT_SETTINGS]: {
+        masterPasswordConfig: { salt: "test-salt" },
+      },
+    });
+    setupSystemLockListener();
+    if (!idleListener) throw new Error("Idle listener was not registered");
+    await idleListener("locked");
+    expect(await vaultSecurityContext.getKey()).not.toBeNull();
+
+    (
+      await updateExtensionSettings({
+        vaultTimeout: "onSystemLock",
+        vaultMode: "local_storage",
+      })
+    )._unsafeUnwrap();
+    await updateTimeoutAlarm();
+    expect(clearAlarm).toHaveBeenCalledTimes(1);
+    expect(createAlarm).not.toHaveBeenCalled();
+    await idleListener("idle");
+    await idleListener("active");
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(await vaultSecurityContext.getKey()).not.toBeNull();
+
+    await idleListener("locked");
+    expect(await vaultSecurityContext.getKey()).toBeNull();
+    expect(
+      (await getSessionItem(SESSION_KEY_DERIVED_KEY))._unsafeUnwrap(),
+    ).toBeUndefined();
+    expect(
+      (await getSessionItem(SESSION_KEY_ENCRYPTED_VAULT))._unsafeUnwrap(),
+    ).toBeUndefined();
+    expect(sendMessage).toHaveBeenCalledWith({ type: MSG_VAULT_LOCKED });
+    expect(
+      (await local.get(STORAGE_KEY_LOCAL_ACCOUNT_SETTINGS))[
+        STORAGE_KEY_LOCAL_ACCOUNT_SETTINGS
+      ],
+    ).toBeDefined();
+  });
+
+  test("system-lock timeout logs out when configured to do so", async () => {
+    await unlockTestVault();
+    await local.set({
+      [STORAGE_KEY_LOCAL_ACCOUNT_SETTINGS]: {
+        masterPasswordConfig: { salt: "test-salt" },
+      },
+    });
+    (
+      await updateExtensionSettings({
+        vaultTimeout: "onSystemLock",
+        vaultTimeoutAction: "logout",
+        vaultMode: "local_storage",
+      })
+    )._unsafeUnwrap();
+    setupSystemLockListener();
+    if (!idleListener) throw new Error("Idle listener was not registered");
+    await idleListener("locked");
+    expect(await vaultSecurityContext.getKey()).toBeNull();
+    expect(
+      (await local.get(STORAGE_KEY_LOCAL_ACCOUNT_SETTINGS))[
+        STORAGE_KEY_LOCAL_ACCOUNT_SETTINGS
+      ],
+    ).toBeUndefined();
+    expect(sendMessage).toHaveBeenCalledWith({ type: MSG_VAULT_LOGGED_OUT });
+  });
 
   test("defaults and saved values are restored from storage", async () => {
     expect((await getExtensionSettings())._unsafeUnwrap()).toMatchObject({

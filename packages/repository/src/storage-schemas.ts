@@ -40,6 +40,7 @@ export type VaultTimeoutAction = z.infer<typeof VaultTimeoutActionSchema>;
 
 export const VaultTimeoutValueSchema = z.enum([
   "onRestart",
+  "onSystemLock",
   "1",
   "5",
   "15",
