@@ -1,7 +1,4 @@
-import {
-  type AutofillMatchingAccount,
-  NotificationPayloadSchema,
-} from "@gistwarden/domain";
+import { NotificationPayloadSchema, setLanguage } from "@gistwarden/domain";
 import {
   checkAutofillSuggestionRoute,
   checkPendingNotificationRoute,
@@ -21,12 +18,14 @@ import {
 import { getLocalItem, isRecord } from "@/core/storage.ts";
 import { generateTotpSafe } from "@/core/totp-utils.ts";
 import {
+  isCandidateLoginInput,
   isUntrustedIframe,
   performAutofill,
   type SubmittedCredentials,
   setupAutofillFocusMonitoring,
   setupFormSubmitMonitoring,
 } from "@/extension/autofill-core.ts";
+import { showAutofillInlineMenu } from "@/extension/autofill-inline-menu.ts";
 import { showNotificationBar } from "@/features/notification/index.ts";
 
 // Listen for messages from background script
@@ -51,80 +50,86 @@ if (!isUntrustedIframe()) {
   });
 }
 
-// Setup monitoring for focus on login input fields to show Autofill Suggestion Toast (when unlocked)
-let autofillDismissedForTab = false;
+let closeInlineMenu: (() => void) | undefined;
+let focusRequest = 0;
 let isProgrammaticAutofilling = false;
 const currentDomain =
   window.location.hostname || getBaseDomain(window.location.href);
 
-setupAutofillFocusMonitoring(async () => {
+async function suggestAutofill(input: HTMLInputElement) {
+  closeInlineMenu?.();
+  closeInlineMenu = undefined;
   if (
     isUntrustedIframe() ||
-    autofillDismissedForTab ||
-    isProgrammaticAutofilling
+    isProgrammaticAutofilling ||
+    input.matches(":disabled, [readonly]")
   )
     return;
 
+  const request = ++focusRequest;
+  const isCurrent = () =>
+    request === focusRequest &&
+    document.activeElement === input &&
+    document.hasFocus() &&
+    input.isConnected;
   const storageRes = await getLocalItem(STORAGE_KEY);
-  let showSuggestions = true;
   const raw = storageRes.isOk() ? storageRes.value : null;
-  if (
-    isRecord(raw) &&
-    typeof raw.showAutofillSuggestionsOnFocus === "boolean"
-  ) {
-    showSuggestions = raw.showAutofillSuggestionsOnFocus;
-  }
-  if (!showSuggestions) return;
+  const settings = isRecord(raw) ? raw : {};
+  if (!isCurrent() || settings.showAutofillSuggestionsOnFocus === false) return;
 
   const msgRes = await sendBackgroundMessage(checkAutofillSuggestionRoute, {
     domain: currentDomain,
   });
 
-  if (msgRes.isErr() || !msgRes.value.success) return;
-  const payloadData = msgRes.value.payload;
-
-  showNotificationBar({
-    ...payloadData,
-    onFill: async (selectedAcc?: AutofillMatchingAccount) => {
+  if (!isCurrent() || msgRes.isErr() || !msgRes.value.success) return;
+  const accounts = msgRes.value.payload.accounts?.map(
+    ({ itemId, name, username }) => ({ itemId, name, username }),
+  );
+  if (!accounts?.length) return;
+  setLanguage(settings.language === "vi" ? "vi" : "en");
+  closeInlineMenu = showAutofillInlineMenu(input, accounts, async (itemId) => {
+    closeInlineMenu = undefined;
+    isProgrammaticAutofilling = true;
+    input.focus({ preventScroll: true });
+    isProgrammaticAutofilling = false;
+    // Recheck vault access and resolve the selected item at activation time.
+    const result = await sendBackgroundMessage(checkAutofillSuggestionRoute, {
+      domain: currentDomain,
+    });
+    if (!isCurrent() || result.isErr() || !result.value.success) return;
+    const selected = result.value.payload.accounts?.find(
+      (account) => account.itemId === itemId,
+    );
+    if (!selected || input.matches(":disabled, [readonly]")) return;
+    try {
       isProgrammaticAutofilling = true;
-      const u = selectedAcc?.username || payloadData.username;
-      const p = selectedAcc?.password || payloadData.password;
-      const tSecret = selectedAcc?.totp || payloadData.totp;
-
-      const customFields = selectedAcc?.fields || payloadData.fields;
-
-      const res = await getLocalItem(STORAGE_KEY);
-      let autoSubmit = true;
-      const rawLocal = res.isOk() ? res.value : null;
-      if (
-        isRecord(rawLocal) &&
-        typeof rawLocal.autoSubmitOnAutofill === "boolean"
-      ) {
-        autoSubmit = rawLocal.autoSubmitOnAutofill;
-      }
-      performAutofill(u, p, autoSubmit, customFields, tSecret);
-
-      let autoCopy = true;
-      if (isRecord(rawLocal) && typeof rawLocal.autoCopyTotp === "boolean") {
-        autoCopy = rawLocal.autoCopyTotp;
-      }
-
-      if (tSecret && autoCopy) {
-        const totpRes = generateTotpSafe(tSecret);
+      const filled = performAutofill(
+        selected.username,
+        selected.password,
+        settings.autoSubmitOnAutofill !== false,
+        selected.fields,
+        selected.totp,
+        input,
+      );
+      if (filled && selected.totp && settings.autoCopyTotp !== false) {
+        const totpRes = generateTotpSafe(selected.totp);
         if (totpRes.isOk()) {
           writeClipboardText(totpRes.value);
         }
       }
-
+    } finally {
       setTimeout(() => {
         isProgrammaticAutofilling = false;
       }, 500);
-    },
-    onDismiss: () => {
-      autofillDismissedForTab = true;
-    },
+    }
   });
-});
+}
+
+setupAutofillFocusMonitoring(suggestAutofill);
+const focused = document.activeElement;
+if (focused instanceof HTMLInputElement && isCandidateLoginInput(focused)) {
+  void suggestAutofill(focused);
+}
 
 // Check if there is a pending notification bar for this tab upon page load
 const checkPendingNotification = async () => {

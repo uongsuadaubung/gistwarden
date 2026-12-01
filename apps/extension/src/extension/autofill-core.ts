@@ -119,6 +119,7 @@ function autofillCustomFields(
   username?: string,
   password?: string,
   totp?: string,
+  scope: ParentNode = document,
 ): { filledAny: boolean; filledElements: Set<Element> } {
   const filledElements = new Set<Element>();
   let filledAny = false;
@@ -128,7 +129,7 @@ function autofillCustomFields(
   }
 
   const allInputs = Array.from(
-    document.querySelectorAll<
+    scope.querySelectorAll<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
     >("input, textarea, select"),
   );
@@ -414,10 +415,43 @@ export function performAutofill(
   autoSubmit: boolean = false,
   customFields?: readonly VaultField[],
   totp?: string,
+  focusedInput?: HTMLInputElement,
 ): boolean {
   let filledAny = false;
-  let targetForm: HTMLFormElement | null = null;
-  let targetInput: HTMLInputElement | null = null;
+  let targetForm = focusedInput?.form ?? null;
+  let targetInput = focusedInput ?? null;
+  const pagePasswords = document.querySelectorAll<HTMLInputElement>(
+    'input[type="password"]',
+  );
+  const passwordFields = !focusedInput
+    ? pagePasswords
+    : focusedInput.type === "password"
+      ? [focusedInput]
+      : Array.from(pagePasswords)
+          .filter(
+            (field) =>
+              field.form === targetForm &&
+              !field.matches(":disabled, [readonly]") &&
+              findUsernameInputForPassword(field, targetForm) === focusedInput,
+          )
+          .slice(0, 1);
+
+  let customScope: ParentNode = targetForm ?? document;
+  if (focusedInput && !targetForm && focusedInput.parentElement) {
+    const pairedInput =
+      focusedInput.type === "password"
+        ? findUsernameInputForPassword(focusedInput, null)
+        : passwordFields[0];
+    let container = focusedInput.parentElement;
+    while (
+      pairedInput &&
+      !container.contains(pairedInput) &&
+      container.parentElement
+    ) {
+      container = container.parentElement;
+    }
+    customScope = container;
+  }
 
   // 1. Fill custom fields (including Linked fields) first!
   const customResult = autofillCustomFields(
@@ -425,35 +459,50 @@ export function performAutofill(
     username,
     password,
     totp,
+    customScope,
   );
   if (customResult.filledAny) {
     filledAny = true;
   }
   const filledElements = customResult.filledElements;
 
-  // 2. Find all password fields on the page
-  const passwordFields = document.querySelectorAll('input[type="password"]');
-
   if (passwordFields.length > 0) {
     for (let i = 0; i < passwordFields.length; i++) {
       const passwordField = passwordFields[i];
       if (!(passwordField instanceof HTMLInputElement)) continue;
 
-      const form = passwordField.closest("form");
+      const form = focusedInput
+        ? passwordField.form
+        : passwordField.closest("form");
       if (!targetForm && form) targetForm = form;
       if (!targetInput) targetInput = passwordField;
 
-      const usernameField = findUsernameInputForPassword(passwordField, form);
+      const usernameField =
+        focusedInput && focusedInput.type !== "password"
+          ? focusedInput
+          : findUsernameInputForPassword(passwordField, form);
 
       // Fill values (if not already filled by custom fields)
       if (password && passwordField && !filledElements.has(passwordField)) {
         setInputValue(passwordField, password);
         filledAny = true;
       }
-      if (username && usernameField && !filledElements.has(usernameField)) {
+      if (
+        username &&
+        usernameField &&
+        !filledElements.has(usernameField) &&
+        (!focusedInput ||
+          (usernameField.form === form &&
+            !usernameField.matches(":disabled, [readonly]")))
+      ) {
         setInputValue(usernameField, username);
         filledAny = true;
       }
+    }
+  } else if (focusedInput) {
+    if (username && !filledElements.has(focusedInput)) {
+      setInputValue(focusedInput, username);
+      filledAny = true;
     }
   } else {
     // 3. Fallback: No password input, search text/email input containing username or login keywords

@@ -404,7 +404,7 @@ export default {
   autofill_options_header: "Autofill & Auto-submit",
   show_autofill_suggestions_label: "Show autofill suggestions on input focus",
   show_autofill_suggestions_sub:
-    "Automatically display credential suggestion popup when focusing on login input fields",
+    "Show the Gistwarden account picker inside the focused login field",
   auto_submit_on_autofill_label: "Auto-submit after autofill",
   auto_submit_on_autofill_sub:
     "Automatically submit form or click Login button after selecting an account from suggestions",
@@ -1124,7 +1124,7 @@ export default {
     "Automatically detect forms and autofill Username / Password on websites.",
   guide_auto_card1_title: "{APP_NAME} Icon in Input Fields",
   guide_auto_card1_desc:
-    "Clicking any login field on a website displays the {APP_NAME} icon, allowing 1-click account selection and instant autofill.",
+    "Focus a login field on a site with a saved account, then open the {APP_NAME} icon in the field and choose an account to autofill.",
   guide_auto_card2_title: "Auto-Submit Forms",
   guide_auto_card2_desc:
     "Enable Auto-Submit after autofill in {settings_header} → {settings_autofill_options_label} for seamless 1-click logins.",

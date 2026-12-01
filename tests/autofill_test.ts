@@ -56,6 +56,37 @@ test("Autofill - standard login form", () => {
   }
 });
 
+test("Autofill - focused input targets its own login form", () => {
+  const doc = setupDOM(`
+    <form>
+      <input name="username" />
+      <input name="password" type="password" />
+    </form>
+    <form>
+      <input name="username" />
+      <input name="password" type="password" />
+    </form>
+  `);
+  const inputs = doc.querySelectorAll("input");
+  const focused = doc.querySelector("form:last-child input");
+  if (!focused) throw new Error("Missing focused login field");
+  assertEquals(
+    performAutofill(
+      "chosen",
+      "chosen-password",
+      false,
+      undefined,
+      undefined,
+      focused as unknown as HTMLInputElement,
+    ),
+    true,
+  );
+  assertEquals(
+    Array.from(inputs, (input) => input.value),
+    ["", "", "chosen", "chosen-password"],
+  );
+});
+
 test("Autofill - form without form tags (just inputs)", () => {
   const doc = setupDOM(`
     <div>

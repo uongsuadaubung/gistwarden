@@ -402,7 +402,7 @@ export default {
   autofill_options_header: "Gợi ý & Tự động đăng nhập",
   show_autofill_suggestions_label: "Hiển thị gợi ý điền khi chọn ô nhập liệu",
   show_autofill_suggestions_sub:
-    "Tự động bật ô gợi ý tài khoản khi bạn click/focus vào các ô nhập thông tin đăng nhập",
+    "Hiển thị nút chọn tài khoản Gistwarden ngay trong ô đăng nhập đang được chọn",
   auto_submit_on_autofill_label: "Tự động đăng nhập sau khi tự điền",
   auto_submit_on_autofill_sub:
     "Tự động gửi form hoặc click nút Đăng nhập sau khi chọn tài khoản từ gợi ý",
@@ -1142,7 +1142,7 @@ export default {
     "Tự động nhận diện biểu mẫu và điền Tên đăng nhập / Mật khẩu trên các trang web.",
   guide_auto_card1_title: "Biểu tượng {APP_NAME} trên ô nhập liệu",
   guide_auto_card1_desc:
-    "Khi bấm vào ô đăng nhập trên bất kỳ trang web nào, biểu tượng {APP_NAME} sẽ xuất hiện cho phép bạn chọn tài khoản và tự động điền ngay lập tức.",
+    "Chọn ô đăng nhập trên trang web có tài khoản đã lưu, sau đó bấm biểu tượng {APP_NAME} trong ô và chọn tài khoản để tự động điền.",
   guide_auto_card2_title: "Tự động gửi biểu mẫu (Auto-Submit)",
   guide_auto_card2_desc:
     "Bạn có thể bật tùy chọn Tự động gửi biểu mẫu sau khi điền tại mục {settings_header} → {settings_autofill_options_label} để đăng nhập nhanh 1-click.",
