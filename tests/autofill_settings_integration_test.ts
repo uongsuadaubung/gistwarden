@@ -325,6 +325,45 @@ describe("Extension autofill settings and continuation", () => {
     expect(openPrompt).toHaveBeenCalledTimes(2);
   });
 
+  test("inline suggestions honor exact URLs using the actual sender page", async () => {
+    await unlockTestVault();
+    const router = new MessageRouter().use(registerAutofillRoutes);
+    const suggest = (url: string, domain: string) =>
+      router.handleMessage(
+        { type: checkAutofillSuggestionRoute.type, domain },
+        sender(url),
+      );
+
+    expect((await suggest(passwordUrl, "example.com")).response).toMatchObject({
+      success: true,
+      payload: {
+        accounts: expect.arrayContaining([
+          {
+            itemId: selected.id,
+            name: expect.any(String),
+            username: selectedUsername,
+            password: selected.login.password,
+            fields: [],
+            totp: "",
+          },
+        ]),
+      },
+    });
+    expect(
+      (await suggest("https://example.com/other", passwordUrl)).response,
+    ).toEqual({
+      success: false,
+      reason: "no_matches",
+    });
+    (
+      await updateExtensionSettings({ excludedDomains: ["example.com"] })
+    )._unsafeUnwrap();
+    expect((await suggest(passwordUrl, "example.com")).response).toEqual({
+      success: false,
+      reason: "excluded_domain",
+    });
+  });
+
   test("continuation keeps the selected account across URLs, respects tab and origin, and expires", async () => {
     await unlockTestVault();
     const router = new MessageRouter().use(registerAutofillRoutes);

@@ -144,6 +144,8 @@ export async function handleCheckAutofillSuggestion(
       );
       return { success: false, reason: "invalid_domain" };
     }
+    // URL-based matching must use the actual document URL, not the caller's hint.
+    return await checkAutofillSuggestionUseCase(senderUrl);
   }
 
   return await checkAutofillSuggestionUseCase(payload.domain);

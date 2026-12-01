@@ -253,10 +253,14 @@ if (window === window.top) {
   window.addEventListener("load", resumeVisiblePassword, { once: true });
   resumeVisiblePassword();
 }
-const focused = document.activeElement;
-if (focused instanceof HTMLInputElement && isCandidateLoginInput(focused)) {
-  void suggestAutofill(focused);
+function suggestForFocusedInput() {
+  const focused = document.activeElement;
+  if (focused instanceof HTMLInputElement && isCandidateLoginInput(focused)) {
+    void suggestAutofill(focused);
+  }
 }
+window.addEventListener("focus", suggestForFocusedInput);
+suggestForFocusedInput();
 
 // Check if there is a pending notification bar for this tab upon page load
 const checkPendingNotification = async () => {

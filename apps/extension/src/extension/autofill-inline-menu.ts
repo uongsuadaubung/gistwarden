@@ -77,6 +77,19 @@ export function showAutofillInlineMenu(
     return button;
   });
   root.append(trigger, panel);
+  root.addEventListener("pointerdown", (event) => {
+    // Keep focus on the login input while using the picker with a pointer.
+    // Some sites replace or hide the field as soon as it blurs.
+    if (
+      event instanceof PointerEvent &&
+      event.isPrimary &&
+      event.button === 0 &&
+      event.target instanceof Element &&
+      event.target.closest("button")
+    ) {
+      event.preventDefault();
+    }
+  });
   document.documentElement.append(host);
 
   const listeners = new AbortController();
@@ -145,15 +158,16 @@ export function showAutofillInlineMenu(
     frame = requestAnimationFrame(position);
   }
 
-  function setExpanded(expanded: boolean) {
+  function setExpanded(expanded: boolean, moveFocus: boolean) {
     panel.hidden = !expanded;
     trigger.setAttribute("aria-expanded", String(expanded));
+    if (!moveFocus) return;
     if (expanded) buttons[0]?.focus({ preventScroll: true });
     else trigger.focus({ preventScroll: true });
   }
 
   trigger.addEventListener("click", (event) => {
-    if (event.isTrusted) setExpanded(panel.hidden === true);
+    if (event.isTrusted) setExpanded(panel.hidden === true, event.detail === 0);
   });
   document.addEventListener(
     "keydown",
@@ -162,14 +176,14 @@ export function showAutofillInlineMenu(
       if (event.key === "Escape" && !panel.hidden) {
         event.preventDefault();
         event.stopPropagation();
-        setExpanded(false);
+        setExpanded(false, root.activeElement !== null);
       } else if (
         event.key === "ArrowDown" &&
         event.target === input &&
         !trigger.hidden
       ) {
         event.preventDefault();
-        setExpanded(true);
+        setExpanded(true, true);
       }
     },
     { capture: true, signal },

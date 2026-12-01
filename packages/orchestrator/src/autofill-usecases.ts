@@ -3,6 +3,7 @@ import {
   filterMatchingDomainItems,
   getBaseDomain,
   getDomainFromItem,
+  getHostname,
   isLoginItem,
   MSG_SHOW_NOTIFICATION_BAR,
   type SaveActionPayload,
@@ -246,7 +247,7 @@ export async function checkAutofillSuggestionUseCase(
     ? settingsRes.value.excludedDomains
     : DEFAULT_EXCLUDED_DOMAINS;
 
-  if (isDomainExcluded(domainStr, excludedList)) {
+  if (isDomainExcluded(getHostname(domainStr) || domainStr, excludedList)) {
     return { success: false, reason: "excluded_domain" };
   }
 
