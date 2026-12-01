@@ -73,7 +73,7 @@ Tài liệu này tổng hợp các nguyên lý thiết kế màu sắc UI/UX ti�
 - [x] Tạo tài liệu kiến trúc UI/UX Màu sắc (`docs/color_system_ui_ux.md`).
 - [x] Áp dụng dải màu Off-White (`#f1f5f9` / `#f8fafc`) và Off-Black (`#0b101f` / `#0f172b`) vào `variables.css`.
 - [x] Đã quét & chuẩn hóa 100% tất cả 23 file CSS component thông qua custom linter `css-no-hardcoded-color`.
-- [x] Kiểm tra lại 100% với `bun run lint` và `bun run build`.
+- [x] Kiểm tra lại 100% với `bun lint`, `bun run lint:custom` và `bun run build`.
 
 ---
 

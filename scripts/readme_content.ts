@@ -557,7 +557,7 @@ export const readmeData = {
         en: "Verify TypeScript type compliance:",
         vi: "Kiểm tra sự tuân thủ kiểu TypeScript:",
       },
-      command: "bun run typecheck",
+      command: "bun check -b",
     },
     {
       title: {
@@ -572,14 +572,14 @@ export const readmeData = {
     },
     {
       title: {
-        en: "7. Run Custom Linter",
-        vi: "7. Chạy bộ kiểm tra Lint (Custom Linter)",
+        en: "7. Run Linters",
+        vi: "7. Chạy linter",
       },
       description: {
-        en: "Execute custom linting rules on codebase:",
-        vi: "Chạy công cụ linter kiểm tra quy tắc mã nguồn:",
+        en: "Run Bun's built-in linter and the project's custom checks:",
+        vi: "Chạy linter tích hợp của Bun và bộ kiểm tra riêng của dự án:",
       },
-      command: "bun run lint",
+      command: "bun lint\nbun run lint:custom",
     },
   ] as CommandItem[],
 };

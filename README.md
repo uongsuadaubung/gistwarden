@@ -184,7 +184,7 @@ bun run serve
 Verify TypeScript type compliance:
 
 ```bash
-bun run typecheck
+bun check -b
 ```
 
 ### 6. Run Unit Tests
@@ -195,10 +195,11 @@ Run standard cryptographic and utility test suites:
 bun run test
 ```
 
-### 7. Run Custom Linter
+### 7. Run Linters
 
-Execute custom linting rules on codebase:
+Run Bun's built-in linter and the project's custom checks:
 
 ```bash
-bun run lint
+bun lint
+bun run lint:custom
 ```

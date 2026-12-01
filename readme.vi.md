@@ -184,7 +184,7 @@ bun run serve
 Kiểm tra sự tuân thủ kiểu TypeScript:
 
 ```bash
-bun run typecheck
+bun check -b
 ```
 
 ### 6. Chạy bộ kiểm thử (Unit Tests)
@@ -195,10 +195,11 @@ Khởi chạy các bộ unit test cho mã hóa và tiện ích:
 bun run test
 ```
 
-### 7. Chạy bộ kiểm tra Lint (Custom Linter)
+### 7. Chạy linter
 
-Chạy công cụ linter kiểm tra quy tắc mã nguồn:
+Chạy linter tích hợp của Bun và bộ kiểm tra riêng của dự án:
 
 ```bash
-bun run lint
+bun lint
+bun run lint:custom
 ```

@@ -12,11 +12,8 @@
     "build:all": "bun run scripts/build.ts all",
     "serve": "bun run scripts/serve.ts",
     "test": "bun test tests/",
-    "typecheck": "tsc -b",
-    "lint": "bun run scripts/custom_linter.ts",
-    "biome:check": "biome check .",
-    "biome:format": "biome format --write .",
-    "biome:lint": "biome lint .",
+    "typecheck": "bun check -b",
+    "lint:custom": "bun run scripts/custom_linter.ts",
     "build:readme": "bun run scripts/generate_readme.ts",
     "bump-version": "bun run version.ts",
     "worker:dev": "wrangler dev --config apps/worker/wrangler.json",
@@ -42,7 +39,6 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.14",
     "@cloudflare/workers-types": "^5.20260930.1",
     "@types/chrome": "^0.3.4",
     "@types/node": "^26.6.3",
@@ -50,7 +46,6 @@
     "bun-plugin-solid": "^1.0.0",
     "bun-types": "^1.4.2",
     "happy-dom": "^20.14.5",
-    "typescript": "^7.0.2",
     "wrangler": "^4.144.0"
   }
 }

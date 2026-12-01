@@ -85,13 +85,13 @@ Mỗi package/app có file `tsconfig.json` riêng chứa cấu hình `"composite
 - `packages/ui/tsconfig.json`: `"references": [{ "path": "../domain" }, { "path": "../orchestrator" }]` *(Không có L2/L3)*
 - `apps/worker/tsconfig.json`: `"composite": true` *(Độc lập, chạy trên môi trường Edge Runtime)*
 
-**Hiệu quả**: Khi bất kỳ file nào trong `packages/ui` cố tình import từ `@gistwarden/repository` hoặc `@gistwarden/network`, lệnh `bun run typecheck` (`tsc -b`) sẽ báo lỗi ngay lập tức:
+**Hiệu quả**: Khi bất kỳ file nào trong `packages/ui` cố tình import từ `@gistwarden/repository` hoặc `@gistwarden/network`, lệnh `bun check -b` sẽ báo lỗi ngay lập tức:
 ```
 error TS6307: File 'packages/repository/...' is not listed within the file list of project 'packages/ui/tsconfig.json'.
 ```
 
 ### Lớp 2: AST Custom Linter (Syntax-Time)
-`scripts/custom_linter.ts` quét qua cây cú pháp mã nguồn trong lệnh `bun run lint`:
+`scripts/custom_linter.ts` quét qua cây cú pháp mã nguồn trong lệnh `bun run lint:custom`:
 - Kiểm tra ma trận `ALLOWED_TARGET_LAYERS` đối với các đường dẫn import tương đối.
 - Cấm sử dụng `any`, `@ts-ignore`, `@ts-expect-error`.
 - Bảo vệ SolidJS reactivity (cấm destructure `props`).
@@ -103,10 +103,11 @@ error TS6307: File 'packages/repository/...' is not listed within the file list 
 
 ```bash
 # 1. Kiểm tra Linter & AST Import Rules (256 file TS + 24 file CSS)
-bun run lint
+bun lint
+bun run lint:custom
 
 # 2. Kiểm tra Type-check với TypeScript Project References (Build Mode)
-bun run typecheck
+bun check -b
 
 # 3. Chạy 93 Unit & E2E Tests
 bun test tests/
