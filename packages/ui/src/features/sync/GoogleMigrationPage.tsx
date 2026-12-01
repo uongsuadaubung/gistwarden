@@ -39,7 +39,11 @@ import {
   uiStore,
 } from "@/core/store.ts";
 import { View } from "@/core/types.ts";
-import { setGlobalLoading, showToast } from "@/core/ui-service.ts";
+import {
+  copyToClipboardWithMessage,
+  setGlobalLoading,
+  showToast,
+} from "@/core/ui-service.ts";
 
 export const GoogleMigrationPage: Component = () => {
   const [mappings, setMappings] = createStore<GoogleMigrationAccountMapping[]>(
@@ -199,10 +203,7 @@ export const GoogleMigrationPage: Component = () => {
   };
 
   const handleCopyUri = (text: string) => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text);
-      showToast(t("btn_copied"), "success");
-    }
+    void copyToClipboardWithMessage(text, "btn_copied");
   };
 
   const loginItemOptions = (

@@ -1,11 +1,16 @@
 import type {
+  ClipboardClearSeconds,
   Folder,
   GoogleMigrationPayload,
   TrashVaultItem,
   VaultItem,
   VaultPayload,
 } from "@gistwarden/domain";
-import { ThemeMode, View } from "@gistwarden/domain";
+import {
+  DEFAULT_CLIPBOARD_CLEAR_SECONDS,
+  ThemeMode,
+  View,
+} from "@gistwarden/domain";
 import {
   checkVaultConfiguredUseCase,
   validateSecurityConfigUseCase,
@@ -39,7 +44,7 @@ export interface ExtensionSettingsStore {
   timeOffset: number;
   autoSubmitOnAutofill: boolean;
   autoCopyTotp: boolean;
-  showAutofillSuggestionsOnFocus: boolean;
+  clipboardClearSeconds: ClipboardClearSeconds;
   enablePageAnimations: boolean;
   excludedDomains: readonly string[];
   vaultMode: VaultMode;
@@ -110,7 +115,7 @@ export const initialExtensionSettings: Omit<
   timeOffset: 0,
   autoSubmitOnAutofill: false,
   autoCopyTotp: true,
-  showAutofillSuggestionsOnFocus: true,
+  clipboardClearSeconds: DEFAULT_CLIPBOARD_CLEAR_SECONDS,
   enablePageAnimations: true,
   excludedDomains: DEFAULT_EXCLUDED_DOMAINS,
   vaultMode: "github_gist",

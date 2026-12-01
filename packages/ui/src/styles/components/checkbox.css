@@ -69,9 +69,5 @@
 
   .checkbox-description {
     margin-left: var(--space-6-5);
-    margin-top: var(--space-1-5);
-    font-size: var(--font-size-12);
-    line-height: 1.4;
-    color: var(--text-muted);
   }
 }

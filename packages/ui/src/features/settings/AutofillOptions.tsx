@@ -1,3 +1,4 @@
+import { ClipboardClearSecondsSchema } from "@gistwarden/domain";
 import {
   DEFAULT_EXCLUDED_DOMAINS,
   updateExtensionSettingsUseCase,
@@ -7,6 +8,7 @@ import Button from "@/components/ui/Button.tsx";
 import Checkbox from "@/components/ui/Checkbox.tsx";
 import DetailHeader from "@/components/ui/DetailHeader.tsx";
 import Input from "@/components/ui/Input.tsx";
+import Select from "@/components/ui/Select.tsx";
 import { t } from "@/core/i18n.ts";
 import { goBack, navigate } from "@/core/navigation.ts";
 import { setSettingsStore, settingsStore } from "@/core/store.ts";
@@ -30,22 +32,17 @@ export const AutofillOptions: Component = () => {
     await updateExtensionSettingsUseCase({ autoCopyTotp: checked });
   };
 
-  const handleShowSuggestionsToggle = async (checked: boolean) => {
-    if (!checked) {
-      setSettingsStore({
-        showAutofillSuggestionsOnFocus: false,
-        autoSubmitOnAutofill: false,
-      });
-      await updateExtensionSettingsUseCase({
-        showAutofillSuggestionsOnFocus: false,
-        autoSubmitOnAutofill: false,
-      });
-    } else {
-      setSettingsStore("showAutofillSuggestionsOnFocus", true);
-      await updateExtensionSettingsUseCase({
-        showAutofillSuggestionsOnFocus: true,
-      });
-    }
+  const handleClipboardClearChange = async (event: {
+    currentTarget: { value: string };
+  }) => {
+    const parsed = ClipboardClearSecondsSchema.safeParse(
+      Number(event.currentTarget.value),
+    );
+    if (!parsed.success) return;
+    setSettingsStore("clipboardClearSeconds", parsed.data);
+    await updateExtensionSettingsUseCase({
+      clipboardClearSeconds: parsed.data,
+    });
   };
 
   const excludedDomains = () => settingsStore.excludedDomains || [];
@@ -78,8 +75,6 @@ export const AutofillOptions: Component = () => {
     await updateExtensionSettingsUseCase({ excludedDomains: updated });
   };
 
-  const isShowSuggestionsEnabled = () =>
-    settingsStore.showAutofillSuggestionsOnFocus;
   const isAutoSubmitEnabled = () => settingsStore.autoSubmitOnAutofill;
   const isAutoCopyTotpEnabled = () => settingsStore.autoCopyTotp;
 
@@ -101,24 +96,46 @@ export const AutofillOptions: Component = () => {
           />
 
           <Checkbox
-            id="autofill-show-suggestions"
-            checked={isShowSuggestionsEnabled()}
-            onChange={handleShowSuggestionsToggle}
-            label={t("show_autofill_suggestions_label")}
-            description={t("show_autofill_suggestions_sub")}
+            id="autofill-auto-submit"
+            checked={isAutoSubmitEnabled()}
+            onChange={handleAutoSubmitToggle}
+            label={t("auto_submit_on_autofill_label")}
+            description={t("auto_submit_on_autofill_sub")}
           />
 
-          <Show when={isShowSuggestionsEnabled()}>
-            <div class="pl-24">
-              <Checkbox
-                id="autofill-auto-submit"
-                checked={isAutoSubmitEnabled()}
-                onChange={handleAutoSubmitToggle}
-                label={t("auto_submit_on_autofill_label")}
-                description={t("auto_submit_on_autofill_sub")}
-              />
-            </div>
-          </Show>
+          <div class="form-group mb-0">
+            <label for="clipboard-clear-select">
+              {t("clipboard_clear_label")}
+            </label>
+            <Select
+              id="clipboard-clear-select"
+              class="w-100"
+              inFlow
+              value={settingsStore.clipboardClearSeconds}
+              onChange={handleClipboardClearChange}
+              options={[
+                {
+                  value: 10,
+                  label: t("clipboard_clear_seconds", { count: 10 }),
+                },
+                {
+                  value: 20,
+                  label: t("clipboard_clear_seconds", { count: 20 }),
+                },
+                {
+                  value: 30,
+                  label: t("clipboard_clear_seconds", { count: 30 }),
+                },
+                { value: 60, label: t("timeout_1min") },
+                {
+                  value: 120,
+                  label: t("clipboard_clear_minutes", { count: 2 }),
+                },
+                { value: 300, label: t("timeout_5min") },
+              ]}
+            />
+            <p class="field-description">{t("clipboard_clear_sub")}</p>
+          </div>
         </div>
 
         {/* Excluded Domains Section */}

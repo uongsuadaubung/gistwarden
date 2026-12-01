@@ -44,7 +44,9 @@ export const Checkbox: Component<CheckboxProps> = (props) => {
         <Show when={props.suffix}>{props.suffix}</Show>
       </div>
       <Show when={props.description}>
-        <div class="checkbox-description">{props.description}</div>
+        <div class="field-description checkbox-description">
+          {props.description}
+        </div>
       </Show>
     </div>
   );

@@ -63,10 +63,14 @@ let resuming = false;
 const currentDomain =
   window.location.hostname || getBaseDomain(window.location.href);
 
-function copyAutofillTotp(account: AutofillMatchingAccount, enabled: unknown) {
-  if (!account.totp || enabled === false) return;
+function copyAutofillTotp(
+  account: AutofillMatchingAccount,
+  settings: Record<string, unknown>,
+) {
+  if (!account.totp || settings.autoCopyTotp === false) return;
   const result = generateTotpSafe(account.totp);
-  if (result.isOk()) void writeClipboardText(result.value);
+  if (result.isOk())
+    void writeClipboardText(result.value, settings.clipboardClearSeconds);
 }
 
 async function resumeAutofill(input: HTMLInputElement): Promise<boolean> {
@@ -100,8 +104,7 @@ async function resumeAutofill(input: HTMLInputElement): Promise<boolean> {
       !document.hasFocus() ||
       findPasswordAutofillStep() !== input ||
       !isRecord(raw) ||
-      raw.autoSubmitOnAutofill !== true ||
-      raw.showAutofillSuggestionsOnFocus === false
+      raw.autoSubmitOnAutofill !== true
     )
       return false;
     isProgrammaticAutofilling = true;
@@ -114,8 +117,7 @@ async function resumeAutofill(input: HTMLInputElement): Promise<boolean> {
         account.totp,
         input,
       );
-      if (filled)
-        copyAutofillTotp(account, isRecord(raw) ? raw.autoCopyTotp : undefined);
+      if (filled) copyAutofillTotp(account, raw);
       return filled;
     } finally {
       setTimeout(() => {
@@ -184,7 +186,7 @@ async function suggestAutofill(input: HTMLInputElement) {
   const storageRes = await getLocalItem(STORAGE_KEY);
   const raw = storageRes.isOk() ? storageRes.value : null;
   const settings = isRecord(raw) ? raw : {};
-  if (!isCurrent() || settings.showAutofillSuggestionsOnFocus === false) return;
+  if (!isCurrent()) return;
   if (input.type === "password" && (await resumeAutofill(input))) return;
   if (!isCurrent()) return;
 
@@ -232,8 +234,7 @@ async function suggestAutofill(input: HTMLInputElement) {
         selected.totp,
         input,
       );
-      if (filled && !remembered)
-        copyAutofillTotp(selected, settings.autoCopyTotp);
+      if (filled && !remembered) copyAutofillTotp(selected, settings);
     } finally {
       setTimeout(() => {
         isProgrammaticAutofilling = false;

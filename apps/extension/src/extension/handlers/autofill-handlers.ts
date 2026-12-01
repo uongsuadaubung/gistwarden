@@ -55,11 +55,7 @@ async function handleAutofillContinuation(
   const key = continuationKey(tabId);
   if (action.action === "remember") {
     const settings = await getExtensionSettings();
-    if (
-      settings.isErr() ||
-      !settings.value.autoSubmitOnAutofill ||
-      !settings.value.showAutofillSuggestionsOnFocus
-    )
+    if (settings.isErr() || !settings.value.autoSubmitOnAutofill)
       return unavailable;
     const result = await checkAutofillSuggestionUseCase(url);
     const matches =
@@ -93,11 +89,7 @@ async function handleAutofillContinuation(
     }
     await chrome.storage.session.remove(key);
     const settings = await getExtensionSettings();
-    if (
-      settings.isErr() ||
-      !settings.value.showAutofillSuggestionsOnFocus ||
-      !settings.value.autoSubmitOnAutofill
-    )
+    if (settings.isErr() || !settings.value.autoSubmitOnAutofill)
       return unavailable;
     const result = await checkAutofillSuggestionUseCase(url);
     if (!result.success) return result;

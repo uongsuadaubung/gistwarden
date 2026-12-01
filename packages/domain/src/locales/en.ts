@@ -402,9 +402,6 @@ export default {
     "Configure autofill suggestions and auto-submit",
   autofill_options_title: "Autofill Options",
   autofill_options_header: "Autofill & Auto-submit",
-  show_autofill_suggestions_label: "Show autofill suggestions on input focus",
-  show_autofill_suggestions_sub:
-    "Show the Gistwarden account picker inside the focused login field",
   auto_submit_on_autofill_label: "Auto-submit after autofill",
   auto_submit_on_autofill_sub:
     "Automatically submit form or click Login button after selecting an account from suggestions",
@@ -432,6 +429,11 @@ export default {
   timeout_on_restart: "On browser restart",
   timeout_1min: "1 minute",
   timeout_5min: "5 minutes",
+  clipboard_clear_label: "Clear clipboard after",
+  clipboard_clear_sub:
+    "Automatically clear copied values from your clipboard.",
+  clipboard_clear_seconds: "{count} seconds",
+  clipboard_clear_minutes: "{count} minutes",
   timeout_15min: "15 minutes",
   timeout_30min: "30 minutes",
   timeout_1hr: "1 hour",

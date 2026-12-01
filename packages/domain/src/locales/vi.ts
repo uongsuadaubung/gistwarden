@@ -400,9 +400,6 @@ export default {
   settings_autofill_options_sub: "Cấu hình gợi ý điền và tự động đăng nhập",
   autofill_options_title: "Tùy chọn tự động điền",
   autofill_options_header: "Gợi ý & Tự động đăng nhập",
-  show_autofill_suggestions_label: "Hiển thị gợi ý điền khi chọn ô nhập liệu",
-  show_autofill_suggestions_sub:
-    "Hiển thị nút chọn tài khoản Gistwarden ngay trong ô đăng nhập đang được chọn",
   auto_submit_on_autofill_label: "Tự động đăng nhập sau khi tự điền",
   auto_submit_on_autofill_sub:
     "Tự động gửi form hoặc click nút Đăng nhập sau khi chọn tài khoản từ gợi ý",
@@ -430,6 +427,11 @@ export default {
   timeout_on_restart: "Khi khởi động lại trình duyệt",
   timeout_1min: "1 phút",
   timeout_5min: "5 phút",
+  clipboard_clear_label: "Tự xóa bộ nhớ tạm sau",
+  clipboard_clear_sub:
+    "Tự động xóa nội dung đã sao chép khỏi bộ nhớ tạm.",
+  clipboard_clear_seconds: "{count} giây",
+  clipboard_clear_minutes: "{count} phút",
   timeout_15min: "15 phút",
   timeout_30min: "30 phút",
   timeout_1hr: "1 giờ",

@@ -19,7 +19,12 @@ import {
 import { err, ok, type Result } from "neverthrow";
 import { writeClipboardText } from "@/core/clipboard-utils.ts";
 import { setLanguage, t } from "@/core/i18n.ts";
-import { setSettingsStore, setUiStore, uiStore } from "@/core/store.ts";
+import {
+  setSettingsStore,
+  settingsStore,
+  setUiStore,
+  uiStore,
+} from "@/core/store.ts";
 
 import { logout } from "@/features/auth/auth-service.ts";
 
@@ -60,7 +65,10 @@ export async function copyToClipboardWithMessage(
   successMessageKey: TranslationKey = "detail_copied",
 ) {
   if (!text) return;
-  const copyRes = await writeClipboardText(text);
+  const copyRes = await writeClipboardText(
+    text,
+    settingsStore.clipboardClearSeconds,
+  );
 
   if (copyRes.isErr()) {
     showToast(t(copyRes.error), "error");

@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+export const ClipboardClearSecondsSchema = z.literal([
+  10, 20, 30, 60, 120, 300,
+]);
+export type ClipboardClearSeconds = z.infer<typeof ClipboardClearSecondsSchema>;
+export const DEFAULT_CLIPBOARD_CLEAR_SECONDS: ClipboardClearSeconds = 300;
+
 export enum View {
   Login = "Login",
   Vault = "Vault",
