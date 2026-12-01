@@ -74,12 +74,6 @@ export const readmeData = {
       targetUrl: "https://bun.sh",
     },
     {
-      label: "Esbuild",
-      badgeUrl:
-        "https://img.shields.io/badge/Esbuild-0.28-ffcf00?style=for-the-badge&logo=esbuild&logoColor=black",
-      targetUrl: "https://esbuild.github.io",
-    },
-    {
       label: "Manifest V3",
       badgeUrl:
         "https://img.shields.io/badge/Manifest-V3-4285f4?style=for-the-badge&logo=google-chrome&logoColor=white",

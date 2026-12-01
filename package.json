@@ -24,10 +24,8 @@
   "dependencies": {
     "@solidjs/router": "^1.0.0",
     "@zxcvbn-ts/core": "^4.2.0",
-    "esbuild": "^0.28.2",
-    "esbuild-plugin-solid": "^0.6.0",
     "fflate": "^0.8.3",
-    "hash-wasm": "^4.12.0",
+    "hash-wasm": "^4.13.0",
     "hono": "^4.13.11",
     "lucide-solid": "^1.49.0",
     "neverthrow": "^8.2.0",
@@ -47,5 +45,9 @@
     "bun-types": "^1.4.2",
     "happy-dom": "^20.14.5",
     "wrangler": "^4.144.0"
+  },
+  "overrides": {
+    "@babel/core": "7.29.7",
+    "@babel/preset-typescript": "7.29.7"
   }
 }

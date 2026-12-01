@@ -9,8 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import * as esbuild from "esbuild";
-import { solidPlugin } from "esbuild-plugin-solid";
+import { SolidPlugin } from "bun-plugin-solid";
 import { zipSync } from "fflate";
 
 const startTime = performance.now();
@@ -324,85 +323,87 @@ function getAppVersionFromManifest(): string {
   return "1.0.0";
 }
 
-async function buildTargetDirectory(outputDir: string) {
-  const enableSourcemap = !isFastDev;
-  const appVersion = getAppVersionFromManifest();
-
-  const esmEntryPoints = [
-    { in: join(extSrcDir, "extension/background.ts"), out: "background" },
-    { in: join(extSrcDir, "popup-entry.tsx"), out: "popup" },
-    { in: join(extSrcDir, "guide-entry.tsx"), out: "guide" },
-  ];
-
-  const iifeEntryPoints = [
-    {
-      in: join(extSrcDir, "extension/fido2-content-script.ts"),
-      out: "fido2-content-script",
-    },
-    {
-      in: join(extSrcDir, "extension/fido2-page-script.ts"),
-      out: "fido2-page-script",
-    },
-    {
-      in: join(extSrcDir, "extension/autofill-content-script.ts"),
-      out: "autofill-content-script",
-    },
-  ];
-
-  await esbuild.build({
-    entryPoints: esmEntryPoints,
-    bundle: true,
-    outdir: outputDir,
-    format: "esm",
-    target: "es2022",
-    plugins: [solidPlugin()],
+function bundleForBrowser(config: Bun.BuildConfig, appVersion: string) {
+  return Bun.build({
+    ...config,
+    target: "browser",
+    minify: !isFastDev,
+    plugins: [SolidPlugin()],
     define: {
       "process.env.NODE_ENV": '"production"',
       APP_VERSION: JSON.stringify(appVersion),
     },
-    sourcemap: enableSourcemap,
   });
+}
 
-  await esbuild.build({
-    entryPoints: iifeEntryPoints,
-    bundle: true,
+async function buildTargetDirectory(outputDir: string, appVersion: string) {
+  const common = {
     outdir: outputDir,
-    format: "iife",
-    target: "es2022",
-    plugins: [solidPlugin()],
-    define: {
-      "process.env.NODE_ENV": '"production"',
-      APP_VERSION: JSON.stringify(appVersion),
-    },
-    sourcemap: enableSourcemap,
-  });
+    sourcemap: isFastDev ? "none" : "linked",
+  } as const;
+  await Promise.all([
+    bundleForBrowser(
+      {
+        ...common,
+        entrypoints: [join(extSrcDir, "extension/background.ts")],
+        naming: "background.js",
+        format: "esm",
+      },
+      appVersion,
+    ),
+    bundleForBrowser(
+      {
+        ...common,
+        entrypoints: [join(extSrcDir, "popup-entry.tsx")],
+        naming: "popup.js",
+        format: "esm",
+      },
+      appVersion,
+    ),
+    bundleForBrowser(
+      {
+        ...common,
+        entrypoints: [join(extSrcDir, "guide-entry.tsx")],
+        naming: "guide.js",
+        format: "esm",
+      },
+      appVersion,
+    ),
+    bundleForBrowser(
+      {
+        ...common,
+        entrypoints: [
+          join(extSrcDir, "extension/fido2-content-script.ts"),
+          join(extSrcDir, "extension/fido2-page-script.ts"),
+          join(extSrcDir, "extension/autofill-content-script.ts"),
+        ],
+        naming: "[name].[ext]",
+        format: "iife",
+      },
+      appVersion,
+    ),
+  ]);
 }
 
 async function runBuild() {
   copyAssets();
-  console.log(`Bundling with esbuild (${targetArg.toUpperCase()})...`);
+  console.log(`Bundling with Bun (${targetArg.toUpperCase()})...`);
   const appVersion = getAppVersionFromManifest();
   try {
     if (buildExtension) {
-      await buildTargetDirectory(chromeDir);
+      await buildTargetDirectory(chromeDir, appVersion);
     }
 
     if (buildWeb) {
-      await esbuild.build({
-        entryPoints: [
-          { in: join(webSrcDir, "web-entry.tsx"), out: "web-entry" },
-        ],
-        bundle: true,
-        outdir: webDistDir,
-        format: "esm",
-        target: "es2022",
-        plugins: [solidPlugin()],
-        define: {
-          "process.env.NODE_ENV": '"production"',
-          APP_VERSION: JSON.stringify(appVersion),
+      await bundleForBrowser(
+        {
+          entrypoints: [join(webSrcDir, "web-entry.tsx")],
+          outdir: webDistDir,
+          naming: "web-entry.js",
+          format: "esm",
         },
-        sourcemap: false,
-      });
+        appVersion,
+      );
     }
 
     console.log("✓ Bundling successful.");
