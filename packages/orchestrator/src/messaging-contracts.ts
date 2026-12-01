@@ -62,6 +62,7 @@ import {
   MSG_CHECK_AUTOFILL_SUGGESTION,
   MSG_CHECK_PENDING_NOTIFICATION,
   MSG_CREDENTIALS_SUBMITTED,
+  MSG_FILL_VAULT_ITEM,
   MSG_DELETE_GIST,
   MSG_DELETE_LOCAL_VAULT,
   MSG_DOWNLOAD_FROM_GIST,
@@ -144,6 +145,15 @@ export type ContractMap = {
     CheckAutofillSuggestionMsg,
     CheckAutofillSuggestionResponse
   >;
+  [MSG_FILL_VAULT_ITEM]: MessageContract<
+    {
+      type: typeof MSG_FILL_VAULT_ITEM;
+      tabId: number;
+      tabUrl: string;
+      itemId: string;
+    },
+    { success: boolean }
+  >;
 };
 
 export const MESSAGE_CONTRACTS: ContractMap = {
@@ -210,6 +220,17 @@ export const MESSAGE_CONTRACTS: ContractMap = {
   [MSG_CHECK_AUTOFILL_SUGGESTION]: {
     payloadSchema: CheckAutofillSuggestionMsgSchema,
     responseSchema: CheckAutofillSuggestionResponseSchema,
+  },
+  [MSG_FILL_VAULT_ITEM]: {
+    payloadSchema: z
+      .object({
+        type: z.literal(MSG_FILL_VAULT_ITEM),
+        tabId: z.number().int(),
+        tabUrl: z.string().url(),
+        itemId: z.string().min(1),
+      })
+      .readonly(),
+    responseSchema: z.object({ success: z.boolean() }).readonly(),
   },
 };
 
@@ -338,6 +359,13 @@ export const checkAutofillSuggestionRoute = defineRoute({
   type: MSG_CHECK_AUTOFILL_SUGGESTION,
   payloadSchema: CheckAutofillSuggestionMsgSchema,
   responseSchema: CheckAutofillSuggestionResponseSchema,
+});
+
+export const fillVaultItemRoute = defineRoute({
+  type: MSG_FILL_VAULT_ITEM,
+  payloadSchema: MESSAGE_CONTRACTS[MSG_FILL_VAULT_ITEM].payloadSchema,
+  responseSchema: MESSAGE_CONTRACTS[MSG_FILL_VAULT_ITEM].responseSchema,
+  internalOnly: true,
 });
 
 export const checkPendingNotificationRoute = defineRoute({

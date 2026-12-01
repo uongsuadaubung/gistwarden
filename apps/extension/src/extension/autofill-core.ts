@@ -136,6 +136,24 @@ function autofillCustomFields(
 
   const credContext: AutofillCredentialContext = { username, password, totp };
 
+  const isEligibleCustomField = (
+    element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
+  ): boolean => {
+    if (
+      element.matches(":disabled, [readonly], [hidden]") ||
+      element.closest('[inert], [aria-hidden="true"], [hidden]')
+    ) {
+      return false;
+    }
+    return (
+      typeof element.checkVisibility !== "function" ||
+      element.checkVisibility({
+        opacityProperty: true,
+        visibilityProperty: true,
+      })
+    );
+  };
+
   for (const field of customFields) {
     if (!field.name?.trim()) continue;
     if (field.type === CustomFieldType.Divider) continue;
@@ -150,7 +168,7 @@ function autofillCustomFields(
 
     // Find candidate DOM elements matching field.name
     for (const el of allInputs) {
-      if (filledElements.has(el)) continue;
+      if (filledElements.has(el) || !isEligibleCustomField(el)) continue;
 
       const id = (el.id || "").toLowerCase();
       const name = (el.name || "").toLowerCase();

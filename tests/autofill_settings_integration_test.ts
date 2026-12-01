@@ -20,6 +20,7 @@ import {
 } from "@gistwarden/domain";
 import {
   checkAutofillSuggestionRoute,
+  fillVaultItemRoute,
   fido2CredentialCreationRoute,
   fido2CredentialGetRoute,
   pendingNotificationManager,
@@ -362,6 +363,87 @@ describe("Extension autofill settings and continuation", () => {
       success: false,
       reason: "excluded_domain",
     });
+  });
+
+  test("popup fill revalidates its tab and URL and sends only a matched vault item", async () => {
+    await unlockTestVault();
+    const targetTab = {
+      id: tabId,
+      url: passwordUrl,
+      active: true,
+    } as chrome.tabs.Tab;
+    const getTab = mock(async () => targetTab);
+    const queryTabs = mock(async () => [targetTab]);
+    const deliverToTab = mock(async () => ({ success: true }));
+    Object.assign(chrome, {
+      tabs: { get: getTab, query: queryTabs, sendMessage: deliverToTab },
+    });
+    const router = new MessageRouter().use(registerAutofillRoutes);
+    const popupSender: chrome.runtime.MessageSender = {
+      id: "test-extension",
+      url: "chrome-extension://test-extension/popup.html",
+    };
+    const fill = (tabUrl: string, itemId: string = selected.id) =>
+      router.handleMessage(
+        {
+          type: fillVaultItemRoute.type,
+          tabId,
+          tabUrl,
+          itemId,
+        },
+        popupSender,
+      );
+
+    expect((await fill(passwordUrl)).response).toEqual({ success: true });
+    expect(deliverToTab).toHaveBeenCalledWith(tabId, {
+      type: "FILL_VAULT_ITEM",
+      account: expect.objectContaining({
+        itemId: selected.id,
+        username: selectedUsername,
+        password: selected.login.password,
+      }),
+    });
+
+    deliverToTab.mockClear();
+    targetTab.url = "https://example.com/other";
+    expect((await fill(passwordUrl)).response).toEqual({ success: false });
+    expect(deliverToTab).not.toHaveBeenCalled();
+
+    targetTab.url = passwordUrl;
+    queryTabs.mockResolvedValue([]);
+    expect((await fill(passwordUrl)).response).toEqual({ success: false });
+    expect(deliverToTab).not.toHaveBeenCalled();
+
+    queryTabs.mockResolvedValue([targetTab]);
+    expect((await fill(passwordUrl, "not-a-matching-vault-item")).response).toEqual({
+      success: false,
+    });
+    expect(deliverToTab).not.toHaveBeenCalled();
+
+    getTab.mockRejectedValueOnce(new Error("tab was closed"));
+    expect((await fill(passwordUrl)).response).toEqual({ success: false });
+    expect(deliverToTab).not.toHaveBeenCalled();
+
+    getTab
+      .mockResolvedValueOnce(targetTab)
+      .mockResolvedValueOnce({ ...targetTab, url: "https://example.com/changed" });
+    expect((await fill(passwordUrl)).response).toEqual({ success: false });
+    expect(deliverToTab).not.toHaveBeenCalled();
+
+    const externalSender = sender(passwordUrl);
+    expect(
+      (
+        await router.handleMessage(
+          {
+            type: fillVaultItemRoute.type,
+            tabId,
+            tabUrl: passwordUrl,
+            itemId: selected.id,
+          },
+          externalSender,
+        )
+      ).response,
+    ).toEqual({ success: false, error: "Unauthorized sender context" });
   });
 
   test("continuation keeps the selected account across URLs, respects tab and origin, and expires", async () => {

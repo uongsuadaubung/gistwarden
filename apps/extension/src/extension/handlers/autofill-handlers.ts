@@ -14,8 +14,10 @@ import {
   checkAutofillSuggestionUseCase,
   checkPendingNotificationRoute,
   credentialsSubmittedRoute,
+  fillVaultItemRoute,
   pendingNotificationManager,
   processSubmittedCredentialsUseCase,
+  sendMessageToTab,
   type SimpleSuccessResponse,
   saveCredentialActionRoute,
   saveCredentialActionUseCase,
@@ -176,6 +178,56 @@ export async function handleCheckPendingNotification(
   return { success: false };
 }
 
+export async function handleFillVaultItem(
+  payload: { tabId: number; tabUrl: string; itemId: string },
+  context: MessageContext,
+): Promise<{ success: boolean }> {
+  if (!context.isExtensionSender) return { success: false };
+  try {
+    const [tab, activeTabs] = await Promise.all([
+      chrome.tabs.get(payload.tabId),
+      chrome.tabs.query({ active: true, lastFocusedWindow: true }),
+    ]);
+    if (
+      !tab.url ||
+      tab.url !== payload.tabUrl ||
+      activeTabs[0]?.id !== tab.id ||
+      !/^https?:\/\//i.test(tab.url)
+    ) {
+      return { success: false };
+    }
+
+    const suggestion = await checkAutofillSuggestionUseCase(tab.url);
+    if (!suggestion.success) return { success: false };
+    const account = suggestion.payload.accounts?.find(
+      (candidate) => candidate.itemId === payload.itemId,
+    );
+    if (!account) return { success: false };
+
+    // Vault decryption may take long enough for the page to navigate. Re-check the
+    // live tab immediately before forwarding the selected credential.
+    const [liveTab, liveActiveTabs] = await Promise.all([
+      chrome.tabs.get(payload.tabId),
+      chrome.tabs.query({ active: true, lastFocusedWindow: true }),
+    ]);
+    if (
+      liveTab.url !== payload.tabUrl ||
+      liveActiveTabs[0]?.id !== payload.tabId
+    ) {
+      return { success: false };
+    }
+
+    const sent = await sendMessageToTab(payload.tabId, {
+      type: "FILL_VAULT_ITEM",
+      account,
+    });
+    if (sent.isErr() || !isRecord(sent.value)) return { success: false };
+    return { success: sent.value.success === true };
+  } catch {
+    return { success: false };
+  }
+}
+
 export async function handleCredentialsSubmitted(
   payload: CredentialsSubmittedMsg,
   context: MessageContext,
@@ -231,6 +283,7 @@ export function registerAutofillRoutes(router: MessageRouter): void {
   });
   router
     .register(checkAutofillSuggestionRoute, handleCheckAutofillSuggestion)
+    .register(fillVaultItemRoute, handleFillVaultItem)
     .register(checkPendingNotificationRoute, handleCheckPendingNotification)
     .register(credentialsSubmittedRoute, handleCredentialsSubmitted)
     .register(saveCredentialActionRoute, handleSaveCredentialActionRoute);

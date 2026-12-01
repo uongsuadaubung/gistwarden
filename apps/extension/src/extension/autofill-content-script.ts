@@ -1,4 +1,5 @@
 import {
+  AccountItemSchema,
   type AutofillMatchingAccount,
   NotificationPayloadSchema,
   setLanguage,
@@ -62,6 +63,46 @@ let isProgrammaticAutofilling = false;
 let resuming = false;
 const currentDomain =
   window.location.hostname || getBaseDomain(window.location.href);
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (
+    !isRecord(message) ||
+    message.type !== "FILL_VAULT_ITEM" ||
+    sender.id !== chrome.runtime.id ||
+    isUntrustedIframe() ||
+    !isRecord(message.account)
+  ) {
+    return false;
+  }
+
+  const accountResult = AccountItemSchema.safeParse(message.account);
+  if (!accountResult.success || typeof accountResult.data.password !== "string") {
+    return false;
+  }
+  const account = accountResult.data;
+
+  isProgrammaticAutofilling = true;
+  const filled = performAutofill(
+    account.username,
+    account.password,
+    false,
+    account.fields,
+    account.totp,
+  );
+  if (filled) {
+    void getLocalItem(STORAGE_KEY).then((storage) => {
+      const settings = storage.isOk() && isRecord(storage.value)
+        ? storage.value
+        : {};
+      copyAutofillTotp(account, settings);
+    });
+  }
+  setTimeout(() => {
+    isProgrammaticAutofilling = false;
+  }, 500);
+  if (filled) sendResponse({ success: true });
+  return false;
+});
 
 function copyAutofillTotp(
   account: AutofillMatchingAccount,

@@ -1,5 +1,9 @@
 import type { VaultField } from "@gistwarden/domain";
-import { CustomFieldType, VaultItemType } from "@gistwarden/domain";
+import { CustomFieldType, isLoginItem, VaultItemType } from "@gistwarden/domain";
+import {
+  fillVaultItemRoute,
+  sendBackgroundMessage,
+} from "@gistwarden/orchestrator";
 import { copyToClipboardWithMessage } from "@gistwarden/ui";
 import {
   type Component,
@@ -16,6 +20,8 @@ import DetailHeader from "@/components/ui/DetailHeader.tsx";
 import { formatDateTime, t } from "@/core/i18n.ts";
 import { goBack, navigate, selectItem } from "@/core/navigation.ts";
 import { accountStore, uiStore } from "@/core/store.ts";
+import { isExtension } from "@/core/runtime.ts";
+import { getCurrentTab } from "@/core/tabs.ts";
 import { View } from "@/core/types.ts";
 import { getVaultItemStrategy } from "@/features/vault/registry/vault-item-registry.ts";
 import {
@@ -80,6 +86,28 @@ export const ItemDetail: Component = () => {
 
   const handleGoToEdit = () => {
     navigate(View.ItemEdit);
+  };
+
+  const handleAutofill = async () => {
+    const item = uiStore.selectedItem;
+    if (!isExtension() || !item || !isLoginItem(item)) return;
+    setError("");
+    const tabResult = await getCurrentTab();
+    const tab = tabResult.isOk() ? tabResult.value : null;
+    if (tab?.id === undefined || !tab.url) {
+      setError(t("messaging_error_send_failed"));
+      return;
+    }
+    const result = await sendBackgroundMessage(fillVaultItemRoute, {
+      tabId: tab.id,
+      tabUrl: tab.url,
+      itemId: item.id,
+    });
+    if (result.isErr() || !result.value.success) {
+      setError(t("messaging_error_send_failed"));
+      return;
+    }
+    window.close();
   };
 
   return (
@@ -261,6 +289,17 @@ export const ItemDetail: Component = () => {
 
         {/* Footer: Sửa và Xóa */}
         <div class="detail-footer-bar">
+          <Show
+            when={
+              isExtension() &&
+              uiStore.selectedItem &&
+              isLoginItem(uiStore.selectedItem)
+            }
+          >
+            <Button type="button" variant="primary" onClick={handleAutofill}>
+              {t("notification_btn_autofill")}
+            </Button>
+          </Show>
           <Button type="button" variant="primary" onClick={handleGoToEdit}>
             {t("btn_edit")}
           </Button>
