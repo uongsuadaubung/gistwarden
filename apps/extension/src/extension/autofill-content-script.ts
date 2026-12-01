@@ -99,9 +99,9 @@ async function resumeAutofill(input: HTMLInputElement): Promise<boolean> {
     if (
       !document.hasFocus() ||
       findPasswordAutofillStep() !== input ||
-      (isRecord(raw) &&
-        (raw.autoSubmitOnAutofill === false ||
-          raw.showAutofillSuggestionsOnFocus === false))
+      !isRecord(raw) ||
+      raw.autoSubmitOnAutofill !== true ||
+      raw.showAutofillSuggestionsOnFocus === false
     )
       return false;
     isProgrammaticAutofilling = true;
@@ -203,7 +203,7 @@ async function suggestAutofill(input: HTMLInputElement) {
     isProgrammaticAutofilling = true;
     input.focus({ preventScroll: true });
     isProgrammaticAutofilling = false;
-    const autoSubmit = settings.autoSubmitOnAutofill !== false;
+    const autoSubmit = settings.autoSubmitOnAutofill === true;
     const firstStep =
       autoSubmit && window === window.top && isUsernameOnlyAutofillStep(input);
     let result = await sendBackgroundMessage(checkAutofillSuggestionRoute, {

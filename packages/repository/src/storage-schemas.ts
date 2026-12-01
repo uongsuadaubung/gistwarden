@@ -85,7 +85,7 @@ export const ExtensionSettingsSchema = z
     vaultTimeout: VaultTimeoutValueSchema.default("onRestart"),
     vaultTimeoutAction: VaultTimeoutActionSchema.default("lock"),
     timeOffset: z.number().default(0),
-    autoSubmitOnAutofill: z.boolean().default(true),
+    autoSubmitOnAutofill: z.boolean().default(false),
     autoCopyTotp: z.boolean().default(true),
     showAutofillSuggestionsOnFocus: z.boolean().default(true),
     enablePageAnimations: z.boolean().default(true),

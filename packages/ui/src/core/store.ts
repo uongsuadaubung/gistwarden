@@ -108,7 +108,7 @@ export const initialExtensionSettings: Omit<
   vaultTimeout: "onRestart",
   vaultTimeoutAction: "lock",
   timeOffset: 0,
-  autoSubmitOnAutofill: true,
+  autoSubmitOnAutofill: false,
   autoCopyTotp: true,
   showAutofillSuggestionsOnFocus: true,
   enablePageAnimations: true,
