@@ -45,6 +45,15 @@ export const AutofillOptions: Component = () => {
     });
   };
 
+  const saveToVaultOptions = [
+    {
+      key: "askToSaveAndUsePasskeys",
+      label: "ask_to_save_and_use_passkeys_label",
+    },
+    { key: "askToAddLogin", label: "ask_to_add_login_label" },
+    { key: "askToUpdateLogin", label: "ask_to_update_login_label" },
+  ] as const;
+
   const excludedDomains = () => settingsStore.excludedDomains || [];
 
   const isDefaultDomain = (domain: string) =>
@@ -136,6 +145,27 @@ export const AutofillOptions: Component = () => {
             />
             <p class="field-description">{t("clipboard_clear_sub")}</p>
           </div>
+        </div>
+
+        <div class="detail-section-title">
+          {t("save_to_vault_options_header")}
+        </div>
+        <div class="card p-16 mb-20 d-flex flex-column gap-16">
+          <For each={saveToVaultOptions}>
+            {(option) => (
+              <Checkbox
+                id={option.key}
+                checked={settingsStore[option.key]}
+                onChange={async (checked) => {
+                  setSettingsStore(option.key, checked);
+                  await updateExtensionSettingsUseCase({
+                    [option.key]: checked,
+                  });
+                }}
+                label={t(option.label)}
+              />
+            )}
+          </For>
         </div>
 
         {/* Excluded Domains Section */}

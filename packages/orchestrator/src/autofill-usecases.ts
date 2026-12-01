@@ -103,7 +103,10 @@ export async function processSubmittedCredentialsUseCase(
   let notificationPayload: unknown = null;
 
   if (matchingUserItem && isLoginItem(matchingUserItem)) {
-    if (matchingUserItem.login.password === creds.password) {
+    if (
+      matchingUserItem.login.password === creds.password ||
+      (settingsRes.isOk() && !settingsRes.value.askToUpdateLogin)
+    ) {
       return;
     }
     notificationPayload = {
@@ -114,6 +117,7 @@ export async function processSubmittedCredentialsUseCase(
       itemId: matchingUserItem.id,
     };
   } else {
+    if (settingsRes.isOk() && !settingsRes.value.askToAddLogin) return;
     notificationPayload = {
       actionType: "add",
       domain,

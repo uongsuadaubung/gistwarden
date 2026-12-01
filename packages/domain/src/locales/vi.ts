@@ -400,6 +400,10 @@ export default {
   settings_autofill_options_sub: "Cấu hình gợi ý điền và tự động đăng nhập",
   autofill_options_title: "Tùy chọn tự động điền",
   autofill_options_header: "Gợi ý & Tự động đăng nhập",
+  save_to_vault_options_header: "Tùy chọn lưu vào kho",
+  ask_to_save_and_use_passkeys_label: "Hiển thị hộp thoại lưu hoặc dùng passkey",
+  ask_to_add_login_label: "Hiển thị lời nhắc lưu đăng nhập mới",
+  ask_to_update_login_label: "Hiển thị lời nhắc cập nhật đăng nhập đã lưu",
   auto_submit_on_autofill_label: "Tự động đăng nhập sau khi tự điền",
   auto_submit_on_autofill_sub:
     "Tự động gửi form hoặc click nút Đăng nhập sau khi chọn tài khoản từ gợi ý",
@@ -428,8 +432,7 @@ export default {
   timeout_1min: "1 phút",
   timeout_5min: "5 phút",
   clipboard_clear_label: "Tự xóa bộ nhớ tạm sau",
-  clipboard_clear_sub:
-    "Tự động xóa nội dung đã sao chép khỏi bộ nhớ tạm.",
+  clipboard_clear_sub: "Tự động xóa nội dung đã sao chép khỏi bộ nhớ tạm.",
   clipboard_clear_seconds: "{count} giây",
   clipboard_clear_minutes: "{count} phút",
   timeout_15min: "15 phút",

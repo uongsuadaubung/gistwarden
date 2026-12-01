@@ -402,6 +402,10 @@ export default {
     "Configure autofill suggestions and auto-submit",
   autofill_options_title: "Autofill Options",
   autofill_options_header: "Autofill & Auto-submit",
+  save_to_vault_options_header: "Save to vault options",
+  ask_to_save_and_use_passkeys_label: "Ask to save and use passkeys",
+  ask_to_add_login_label: "Ask to add login",
+  ask_to_update_login_label: "Ask to update existing login",
   auto_submit_on_autofill_label: "Auto-submit after autofill",
   auto_submit_on_autofill_sub:
     "Automatically submit form or click Login button after selecting an account from suggestions",

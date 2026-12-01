@@ -89,6 +89,9 @@ export const ExtensionSettingsSchema = z
     timeOffset: z.number().default(0),
     autoSubmitOnAutofill: z.boolean().default(false),
     autoCopyTotp: z.boolean().default(true),
+    askToSaveAndUsePasskeys: z.boolean().default(true),
+    askToAddLogin: z.boolean().default(true),
+    askToUpdateLogin: z.boolean().default(true),
     clipboardClearSeconds: ClipboardClearSecondsSchema.catch(
       DEFAULT_CLIPBOARD_CLEAR_SECONDS,
     ),

@@ -22,6 +22,7 @@ import {
 } from "@/core/constants.ts";
 import { getAssetUrl } from "@/core/runtime.ts";
 import {
+  getExtensionSettings,
   getSessionItem,
   removeSessionItem,
   setSessionItem,
@@ -45,6 +46,11 @@ async function handleFido2CredentialRequestInternal(
 ): Promise<Fido2PromptResponse> {
   if (!context.sender.tab || context.sender.tab.id === undefined) {
     return { success: false, error: "No sender tab" };
+  }
+
+  const settings = await getExtensionSettings();
+  if (settings.isOk() && !settings.value.askToSaveAndUsePasskeys) {
+    return { success: false, error: "fallback" };
   }
 
   await pendingNotificationManager.clearFido2Result();

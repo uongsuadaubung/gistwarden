@@ -44,6 +44,9 @@ export interface ExtensionSettingsStore {
   timeOffset: number;
   autoSubmitOnAutofill: boolean;
   autoCopyTotp: boolean;
+  askToSaveAndUsePasskeys: boolean;
+  askToAddLogin: boolean;
+  askToUpdateLogin: boolean;
   clipboardClearSeconds: ClipboardClearSeconds;
   enablePageAnimations: boolean;
   excludedDomains: readonly string[];
@@ -115,6 +118,9 @@ export const initialExtensionSettings: Omit<
   timeOffset: 0,
   autoSubmitOnAutofill: false,
   autoCopyTotp: true,
+  askToSaveAndUsePasskeys: true,
+  askToAddLogin: true,
+  askToUpdateLogin: true,
   clipboardClearSeconds: DEFAULT_CLIPBOARD_CLEAR_SECONDS,
   enablePageAnimations: true,
   excludedDomains: DEFAULT_EXCLUDED_DOMAINS,

@@ -105,6 +105,8 @@ import {
 
     if (success) {
       pending.resolve(result);
+    } else if (error === "fallback") {
+      pending.reject(new Error(error));
     } else {
       pending.reject(
         new DOMException(error || "Request failed", "NotAllowedError"),

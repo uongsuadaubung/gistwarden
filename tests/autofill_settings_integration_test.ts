@@ -1,0 +1,283 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  spyOn,
+  test,
+} from "bun:test";
+import {
+  encryptData,
+  SESSION_KEY_ENCRYPTED_VAULT,
+  STORAGE_KEY_EXTENSION_SETTINGS,
+  UriMatchMode,
+  VaultItemBuilder,
+} from "@gistwarden/domain";
+import {
+  checkAutofillSuggestionRoute,
+  fido2CredentialCreationRoute,
+  fido2CredentialGetRoute,
+  pendingNotificationManager,
+  processSubmittedCredentialsUseCase,
+  vaultSecurityContext,
+} from "@gistwarden/orchestrator";
+import {
+  getExtensionSettings,
+  setSessionItem,
+  updateExtensionSettings,
+} from "@gistwarden/repository";
+import { registerAutofillRoutes } from "../apps/extension/src/extension/handlers/autofill-handlers.ts";
+import { registerFido2Routes } from "../apps/extension/src/extension/handlers/fido2-handlers.ts";
+import { MessageRouter } from "../apps/extension/src/extension/message-router.ts";
+
+function storageArea() {
+  const data = new Map<string, unknown>();
+  return {
+    get: async (key: string) => ({ [key]: structuredClone(data.get(key)) }),
+    set: async (items: Record<string, unknown>) => {
+      for (const [key, value] of Object.entries(items))
+        data.set(key, structuredClone(value));
+    },
+    remove: async (keys: string | string[]) => {
+      for (const key of [keys].flat()) data.delete(key);
+    },
+  };
+}
+
+describe("Extension autofill settings and continuation", () => {
+  const tabId = 42;
+  const usernameUrl = "https://example.com/username";
+  const passwordUrl = "https://example.com/password";
+  const primary = VaultItemBuilder.login()
+    .setUsername("primary@example.com")
+    .setPassword("test-primary-password")
+    .addUri(usernameUrl, UriMatchMode.Exact)
+    .addUri(passwordUrl, UriMatchMode.Exact)
+    .build();
+  const selectedUsername = "selected@example.com";
+  const selected = VaultItemBuilder.login()
+    .setUsername(selectedUsername)
+    .setPassword("test-selected-password")
+    .addUri(usernameUrl, UriMatchMode.Exact)
+    .addUri(passwordUrl, UriMatchMode.Exact)
+    .build();
+  const sender = (url: string, id = tabId): chrome.runtime.MessageSender => ({
+    url,
+    frameId: 0,
+    tab: { id, url, active: true } as chrome.tabs.Tab,
+  });
+  const openPrompt = mock(() => {
+    pendingNotificationManager.resolveFido2Callback({
+      success: false,
+      error: "Canceled",
+    });
+  });
+  let previousChrome: PropertyDescriptor | undefined;
+  let local: ReturnType<typeof storageArea>;
+
+  beforeEach(async () => {
+    previousChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
+    local = storageArea();
+    openPrompt.mockClear();
+    Object.defineProperty(globalThis, "chrome", {
+      configurable: true,
+      value: {
+        runtime: {
+          id: "test-extension",
+          getURL: (path: string) => `chrome-extension://test-extension/${path}`,
+        },
+        storage: { local, session: storageArea() },
+        windows: { create: openPrompt },
+      },
+    });
+    await vaultSecurityContext.lock();
+    await pendingNotificationManager.clearAll();
+  });
+
+  afterEach(async () => {
+    try {
+      await pendingNotificationManager.clearAll();
+      await vaultSecurityContext.lock();
+    } finally {
+      if (previousChrome)
+        Object.defineProperty(globalThis, "chrome", previousChrome);
+      else Reflect.deleteProperty(globalThis, "chrome");
+    }
+  });
+
+  async function unlockTestVault() {
+    const key = await crypto.subtle.generateKey(
+      { name: "AES-GCM", length: 256 },
+      true,
+      ["encrypt", "decrypt"],
+    );
+    const encrypted = (
+      await encryptData(JSON.stringify([primary, selected]), key)
+    )._unsafeUnwrap();
+    (
+      await setSessionItem(
+        SESSION_KEY_ENCRYPTED_VAULT,
+        JSON.stringify(encrypted),
+      )
+    )._unsafeUnwrap();
+    await vaultSecurityContext.setUnlockedKey(key);
+  }
+
+  test("defaults and saved values are restored from storage", async () => {
+    expect((await getExtensionSettings())._unsafeUnwrap()).toMatchObject({
+      askToSaveAndUsePasskeys: true,
+      askToAddLogin: true,
+      askToUpdateLogin: true,
+      autoSubmitOnAutofill: false,
+      clipboardClearSeconds: 300,
+    });
+    await local.set({
+      [STORAGE_KEY_EXTENSION_SETTINGS]: {
+        showAutofillSuggestionsOnFocus: false,
+        autoSubmitOnAutofill: true,
+      },
+    });
+    (
+      await updateExtensionSettings({
+        clipboardClearSeconds: 20,
+        askToAddLogin: false,
+      })
+    )._unsafeUnwrap();
+    expect((await getExtensionSettings())._unsafeUnwrap()).toMatchObject({
+      autoSubmitOnAutofill: true,
+      clipboardClearSeconds: 20,
+      askToAddLogin: false,
+      askToUpdateLogin: true,
+    });
+    expect((await getExtensionSettings())._unsafeUnwrap()).not.toHaveProperty(
+      "showAutofillSuggestionsOnFocus",
+    );
+  });
+
+  test("new-login and password-update prompts can be disabled independently", async () => {
+    await unlockTestVault();
+    const submit = (username: string) =>
+      processSubmittedCredentialsUseCase(
+        {
+          username,
+          password: "test-changed-password",
+          domain: "example.com",
+          url: passwordUrl,
+        },
+        tabId,
+      );
+    (await updateExtensionSettings({ askToAddLogin: false }))._unsafeUnwrap();
+    await submit("new@example.com");
+    expect(
+      await pendingNotificationManager.getTabNotification(tabId),
+    ).toBeUndefined();
+    await submit(selectedUsername);
+    expect(
+      await pendingNotificationManager.getTabNotification(tabId),
+    ).toMatchObject({
+      payload: { actionType: "update", itemId: selected.id },
+    });
+    await pendingNotificationManager.clearAll();
+
+    (
+      await updateExtensionSettings({
+        askToAddLogin: true,
+        askToUpdateLogin: false,
+      })
+    )._unsafeUnwrap();
+    await submit(selectedUsername);
+    expect(
+      await pendingNotificationManager.getTabNotification(tabId),
+    ).toBeUndefined();
+    await submit("new@example.com");
+    expect(
+      await pendingNotificationManager.getTabNotification(tabId),
+    ).toMatchObject({
+      payload: { actionType: "add" },
+    });
+  });
+
+  test("passkey create and get open the prompt by default and delegate to the browser when disabled", async () => {
+    const router = new MessageRouter().use(registerFido2Routes);
+    for (const route of [
+      fido2CredentialCreationRoute,
+      fido2CredentialGetRoute,
+    ]) {
+      const result = await router.handleMessage(
+        { type: route.type, data: {} },
+        sender(passwordUrl),
+      );
+      expect(result.response).toEqual({ success: false, error: "Canceled" });
+    }
+    expect(openPrompt).toHaveBeenCalledTimes(2);
+    (
+      await updateExtensionSettings({ askToSaveAndUsePasskeys: false })
+    )._unsafeUnwrap();
+    for (const route of [
+      fido2CredentialCreationRoute,
+      fido2CredentialGetRoute,
+    ]) {
+      const result = await router.handleMessage(
+        { type: route.type, data: {} },
+        sender(passwordUrl),
+      );
+      expect(result.response).toEqual({ success: false, error: "fallback" });
+    }
+    expect(openPrompt).toHaveBeenCalledTimes(2);
+  });
+
+  test("continuation keeps the selected account across URLs, respects tab and origin, and expires", async () => {
+    await unlockTestVault();
+    const router = new MessageRouter().use(registerAutofillRoutes);
+    const remember = () =>
+      router.handleMessage(
+        {
+          type: checkAutofillSuggestionRoute.type,
+          continuation: { action: "remember", itemId: selected.id },
+        },
+        sender(usernameUrl),
+      );
+    const resume = (url = passwordUrl, id = tabId) =>
+      router.handleMessage(
+        {
+          type: checkAutofillSuggestionRoute.type,
+          continuation: { action: "resume" },
+        },
+        sender(url, id),
+      );
+    const unavailable = { success: false, reason: "no_matches" };
+
+    expect((await remember()).response).toEqual(unavailable);
+    (
+      await updateExtensionSettings({ autoSubmitOnAutofill: true })
+    )._unsafeUnwrap();
+    expect((await remember()).response).toMatchObject({ success: true });
+    expect((await resume(passwordUrl, tabId + 1)).response).toEqual(
+      unavailable,
+    );
+    expect((await resume()).response).toMatchObject({
+      success: true,
+      payload: {
+        accounts: [{ itemId: selected.id, password: selected.login.password }],
+      },
+    });
+    expect((await resume()).response).toEqual(unavailable);
+
+    expect((await remember()).response).toMatchObject({ success: true });
+    expect(
+      (await resume("https://other.example.com/password")).response,
+    ).toEqual(unavailable);
+    expect((await resume()).response).toEqual(unavailable);
+
+    const now = Date.now();
+    const clock = spyOn(Date, "now").mockReturnValue(now);
+    try {
+      expect((await remember()).response).toMatchObject({ success: true });
+      clock.mockReturnValue(now + 30_000);
+      expect((await resume()).response).toEqual(unavailable);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+});
