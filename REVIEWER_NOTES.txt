@@ -4,7 +4,7 @@ Gistwarden is a secure password, passkey (FIDO2), and TOTP manager that encrypts
 
 Official GitHub Repository: https://github.com/uongsuadaubung/gistwarden
 
-This extension contains JavaScript bundled by Bun and uses vanilla CSS. The complete source code package is provided herewith.
+This extension contains JavaScript bundled by esbuild and uses vanilla CSS. The complete source code package is provided herewith.
 
 Here are the step-by-step instructions to build the extension from this source code:
 

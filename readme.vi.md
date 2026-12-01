@@ -144,7 +144,7 @@ Sau khi biên dịch, các file sản phẩm sẽ được tạo trong thư mụ
 
 ## 🏗️ Các lệnh phát triển và đóng gói
 
-Dự án sử dụng **Bun** nguyên bản để phát triển, kiểm tra cú pháp và đóng gói.
+Dự án dùng **Bun** để chạy công cụ phát triển, kiểm thử và kiểm tra kiểu, cùng **esbuild** để đóng gói ứng dụng.
 
 ### 1. Đóng gói Extension Target
 

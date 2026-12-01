@@ -144,7 +144,7 @@ To securely connect your vault with the cloud, the extension utilizes your perso
 
 ## 🏗️ Development & Build Commands
 
-This project uses **Bun** natively to develop, test, typecheck, and bundle.
+This project uses **Bun** to run development tools, tests, and type checks, and **esbuild** to bundle the apps.
 
 ### 1. Build Extension Target
 

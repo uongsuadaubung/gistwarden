@@ -494,8 +494,8 @@ export const readmeData = {
     vi: "🏗️ Các lệnh phát triển và đóng gói",
   } satisfies I18nText,
   devCommandsIntro: {
-    en: "This project uses **Bun** natively to develop, test, typecheck, and bundle.",
-    vi: "Dự án sử dụng **Bun** nguyên bản để phát triển, kiểm tra cú pháp và đóng gói.",
+    en: "This project uses **Bun** to run development tools, tests, and type checks, and **esbuild** to bundle the apps.",
+    vi: "Dự án dùng **Bun** để chạy công cụ phát triển, kiểm thử và kiểm tra kiểu, cùng **esbuild** để đóng gói ứng dụng.",
   } satisfies I18nText,
   commands: [
     {
